@@ -7,7 +7,8 @@ import { after, before, test } from 'node:test';
 process.env.MONGODB_URI = process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017/sportjournal_test';
 process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64');
 process.env.AUDIT_KEY = randomBytes(32).toString('base64');
-process.env.AUTH_RATE_LIMIT = '10000';
+process.env.AUTH_RATE_LIMIT = '200';
+process.env.INTERNAL_KEY = 'test-internal-key';
 
 const { default: mongoose } = await import('mongoose');
 const { app } = await import('../src/app.js');
@@ -22,6 +23,11 @@ const { Session } = await import('../src/models/Session.js');
 const { User } = await import('../src/models/User.js');
 const { accessStatus } = await import('../src/services/access.js');
 const { verifyLog, writeLog } = await import('../src/services/audit.js');
+const { mailer } = await import('../src/services/mail.js');
+
+const outbox = [];
+mailer.send = async (message) => outbox.push(message);
+const lastInvite = () => outbox.at(-1).text.match(/activate#([\w-]+)/)[1];
 
 const PASSWORD = 'a-long-test-password';
 const day = (offset) => todayInOslo(new Date(Date.now() + offset * 86400000));
@@ -31,10 +37,10 @@ let volley;
 let handball;
 let passwordHash;
 
-async function call(method, path, { token, body } = {}) {
+async function call(method, path, { token, body, headers } = {}) {
   const response = await fetch(base + path, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...headers },
     body: body && JSON.stringify(body),
   });
   const text = await response.text();
@@ -163,7 +169,18 @@ test('from invitation to blocked access', async () => {
 
   const created = await call('POST', '/admin/users', { token, body: { name: 'New', email, hprNumber: '1234567' } });
   assert.equal(created.status, 201);
-  const { inviteToken, user } = created.body;
+  const { user } = created.body;
+
+  // The invitation goes to the doctor only. The admin never sees it.
+  assert.equal(created.body.inviteSent, true);
+  assert.equal(outbox.at(-1).to, email);
+  const firstToken = lastInvite();
+  assert.ok(!JSON.stringify(created.body).includes(firstToken));
+
+  // A new invitation replaces the old one
+  assert.equal((await call('POST', `/admin/users/${user.id}/invite`, { token })).body.inviteSent, true);
+  const inviteToken = lastInvite();
+  assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken: firstToken } })).status, 401);
 
   const setup = await call('POST', '/auth/activate/start', { body: { inviteToken } });
   const code = codeForStep(setup.body.secret, currentStep());
@@ -172,6 +189,8 @@ test('from invitation to blocked access', async () => {
   const activated = await call('POST', '/auth/activate', { body: { inviteToken, password: PASSWORD, code } });
   assert.equal(activated.status, 204);
   assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken } })).status, 401);
+
+  assert.equal((await call('POST', `/admin/users/${user.id}/invite`, { token })).body.code, 'ALREADY_ACTIVE');
 
   const grant = { userId: user.id, team: 'U20', event: 'EM', from: day(0), to: day(5), rights: ['READ', 'SIGN'] };
   assert.equal((await call('POST', '/admin/access', { token, body: grant })).body.code, 'HPR_NOT_VERIFIED');
@@ -194,10 +213,22 @@ test('from invitation to blocked access', async () => {
   const late = await call('PATCH', `/admin/access/${granted.body.access.id}`, { token, body: { to: day(20) } });
   assert.equal(late.body.code, 'ACCESS_REVOKED');
 
+  const shown = await call('GET', `/admin/users/${user.id}`, { token });
+  assert.equal(shown.body.accesses[0].status, 'REVOKED');
+
   const log = await call('GET', '/admin/audit', { token });
+  assert.ok(log.body.entries.every((entry) => entry.subject === 'New' || entry.actorName === 'New'));
   assert.deepEqual(
     log.body.entries.map((entry) => entry.action).reverse(),
-    ['USER_CREATED', 'HPR_VERIFIED', 'ACCESS_GRANTED', 'ACCESS_PERIOD_CHANGED', 'USER_BLOCKED']
+    [
+      'USER_CREATED',
+      'INVITE_SENT',
+      'USER_ACTIVATED',
+      'HPR_VERIFIED',
+      'ACCESS_GRANTED',
+      'ACCESS_PERIOD_CHANGED',
+      'USER_BLOCKED',
+    ]
   );
 });
 
@@ -220,11 +251,42 @@ test('federations and roles are kept apart', async () => {
   assert.deepEqual((await call('GET', '/admin/access', { token })).body.accesses, []);
   assert.deepEqual((await call('GET', '/admin/audit', { token })).body.entries, []);
   assert.equal((await call('POST', `/admin/access/${access.id}/revoke`, { token })).status, 404);
+  assert.equal((await call('GET', `/admin/users/${doctor.user.id}`, { token })).status, 404);
   assert.equal((await call('POST', `/admin/users/${doctor.user.id}/block`, { token })).status, 404);
 
   const doctorToken = (await signIn(doctor)).body.token;
   assert.equal((await call('GET', '/admin/users', { token: doctorToken })).status, 403);
   assert.equal((await call('GET', '/admin/users')).status, 401);
+});
+
+test('a failed email does not lose the doctor', async () => {
+  const admin = await createUser('mail-admin@test.no', 'admin', volley);
+  const { token } = (await signIn(admin)).body;
+  const { send } = mailer;
+  mailer.send = async () => {
+    throw new Error('mail is down');
+  };
+  const body = { name: 'Unlucky', email: 'unlucky@test.no', hprNumber: '7654321' };
+  const created = await call('POST', '/admin/users', { token, body });
+  mailer.send = send;
+  assert.equal(created.status, 201);
+  assert.equal(created.body.inviteSent, false);
+});
+
+test('the web admin can pass on the visitor address, others cannot', async () => {
+  const body = { email: 'x@test.no', password: 'x' };
+  const remaining = async (headers) => {
+    const response = await fetch(`${base}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+    return Number(response.headers.get('ratelimit-remaining'));
+  };
+  const own = await remaining({});
+  assert.equal(await remaining({ 'X-Client-Ip': '203.0.113.7' }), own - 1);
+  assert.equal(await remaining({ 'X-Client-Ip': '203.0.113.7', 'X-Internal-Key': 'wrong' }), own - 2);
+  assert.equal(await remaining({ 'X-Client-Ip': '203.0.113.7', 'X-Internal-Key': 'test-internal-key' }), 199);
 });
 
 test('the access log survives parallel writes and reveals tampering', async () => {

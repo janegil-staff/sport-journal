@@ -149,7 +149,7 @@ export async function activate(req, res) {
   const step = matchCode(decrypt(user.totpSecret), body.code);
   if (step === null) throw new HttpError(401, 'INVALID_CODE');
 
-  await writeLog({ action: 'USER_ACTIVATED', actor: user });
+  await writeLog({ action: 'USER_ACTIVATED', actor: user, federation: user.federations[0] });
   const passwordHash = await hashPassword(body.password);
   const result = await User.updateOne(
     { _id: user._id, active: false, inviteHash: hashToken(body.inviteToken) },

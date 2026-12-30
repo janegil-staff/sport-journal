@@ -11,6 +11,7 @@ function required(name) {
 }
 
 const MINUTE = 60 * 1000;
+const production = process.env.NODE_ENV === 'production';
 
 export const config = {
   port: Number(process.env.PORT ?? 4000),
@@ -19,6 +20,13 @@ export const config = {
   trustProxy: Number(process.env.TRUST_PROXY ?? 0),
   encryptionKey: key('ENCRYPTION_KEY'),
   auditKey: key('AUDIT_KEY'),
+  // Address of the web admin, used in invitation links
+  adminUrl: (production ? required('ADMIN_URL') : process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  // Shared with the web admin's server, see middleware/rateLimit.js
+  internalKey: production ? required('INTERNAL_KEY') : process.env.INTERNAL_KEY || '',
+  // Without a Resend key, development prints emails in the terminal
+  resendApiKey: production ? required('RESEND_API_KEY') : process.env.RESEND_API_KEY || '',
+  mailFrom: production ? required('MAIL_FROM') : process.env.MAIL_FROM || 'SportJournal <test@example.com>',
   authRateLimit: Number(process.env.AUTH_RATE_LIMIT ?? 50), // per IP address per 15 minutes
 
   challengeMs: 5 * MINUTE,

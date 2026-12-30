@@ -1,13 +1,13 @@
 // apps/api/src/controllers/userController.js
 // Admins only see and manage doctors in their own federation.
 import { z } from 'zod';
-import { config } from '../config.js';
-import { createToken, hashToken } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import * as v from '../lib/validate.js';
 import { Access } from '../models/Access.js';
 import { User } from '../models/User.js';
+import { presentAccess } from '../services/access.js';
 import { writeLog } from '../services/audit.js';
+import { createInvite, sendInvite } from '../services/invite.js';
 
 const present = (user) => ({
   id: String(user._id),
@@ -25,13 +25,34 @@ async function findDoctor(req) {
   return doctor;
 }
 
+const log = (req, action, doctor, details) =>
+  writeLog({ action, actor: req.user, federation: req.federationId, details: { user: doctor._id, ...details } });
+
 // GET /admin/users
 export async function list(req, res) {
   const doctors = await User.find({ role: 'doctor', federations: req.federationId }).sort({ name: 1 });
-  res.json({ users: doctors.map(present) });
+  const accesses = await Access.find({ federation: req.federationId, user: { $in: doctors.map((d) => d._id) } })
+    .sort({ from: 1 })
+    .populate('federation', 'name');
+
+  const users = doctors.map((doctor) => {
+    const own = accesses.filter((access) => access.user.equals(doctor._id)).map(presentAccess);
+    const current = own.find(({ status }) => status === 'ACTIVE') ?? own.find(({ status }) => status === 'UPCOMING');
+    return { ...present(doctor), access: current ?? null };
+  });
+  res.json({ users });
 }
 
-// POST /admin/users
+// GET /admin/users/:id
+export async function show(req, res) {
+  const doctor = await findDoctor(req);
+  const accesses = await Access.find({ federation: req.federationId, user: doctor._id })
+    .sort({ to: -1 })
+    .populate('federation', 'name');
+  res.json({ user: present(doctor), accesses: accesses.map(presentAccess) });
+}
+
+// POST /admin/users  Creates the doctor and emails the invitation directly to them
 export async function create(req, res) {
   const body = v.parse(
     z.object({ name: v.text, email: v.email, hprNumber: z.string().regex(/^\d{7,9}$/) }),
@@ -41,45 +62,39 @@ export async function create(req, res) {
   const existing = await User.findOne({ email: body.email });
   if (existing) {
     // A doctor who already works for another federation keeps one account
-    if (existing.role !== 'doctor' || existing.hprNumber !== body.hprNumber) throw new HttpError(409, 'EMAIL_IN_USE');
-    await writeLog({
-      action: 'USER_ADDED_TO_FEDERATION',
-      actor: req.user,
-      federation: req.federationId,
-      details: { user: existing._id },
-    });
+    const alreadyHere = existing.federations.some((id) => id.equals(req.federationId));
+    if (existing.role !== 'doctor' || existing.hprNumber !== body.hprNumber || alreadyHere) {
+      throw new HttpError(409, 'EMAIL_IN_USE');
+    }
+    await log(req, 'USER_ADDED_TO_FEDERATION', existing);
     await User.updateOne({ _id: existing._id }, { $addToSet: { federations: req.federationId } });
-    return res.json({ user: present(existing), inviteToken: null });
+    return res.json({ user: present(existing), inviteSent: null });
   }
 
-  const inviteToken = createToken();
-  const doctor = new User({
-    ...body,
-    role: 'doctor',
-    federations: [req.federationId],
-    inviteHash: hashToken(inviteToken),
-    inviteExpiresAt: new Date(Date.now() + config.inviteMs),
-  });
-  await writeLog({
-    action: 'USER_CREATED',
-    actor: req.user,
-    federation: req.federationId,
-    details: { user: doctor._id, name: doctor.name },
-  });
+  const { token, fields } = createInvite();
+  const doctor = new User({ ...body, role: 'doctor', federations: [req.federationId], ...fields });
+  await log(req, 'USER_CREATED', doctor, { name: doctor.name });
   await doctor.save();
-  return res.status(201).json({ user: present(doctor), inviteToken });
+  return res.status(201).json({ user: present(doctor), inviteSent: await sendInvite(doctor, token) });
+}
+
+// POST /admin/users/:id/invite  Sends a new invitation. The old link stops working.
+export async function resendInvite(req, res) {
+  const doctor = await findDoctor(req);
+  if (doctor.active) throw new HttpError(409, 'ALREADY_ACTIVE');
+
+  await log(req, 'INVITE_SENT', doctor);
+  const { token, fields } = createInvite();
+  const result = await User.updateOne({ _id: doctor._id, active: false }, fields);
+  if (result.matchedCount !== 1) throw new HttpError(409, 'ALREADY_ACTIVE');
+  res.json({ inviteSent: await sendInvite(doctor, token) });
 }
 
 // POST /admin/users/:id/verify-hpr
 // The admin confirms having checked identity and authorisation in Helsepersonellregisteret
 export async function verifyHpr(req, res) {
   const doctor = await findDoctor(req);
-  await writeLog({
-    action: 'HPR_VERIFIED',
-    actor: req.user,
-    federation: req.federationId,
-    details: { user: doctor._id, hprNumber: doctor.hprNumber },
-  });
+  await log(req, 'HPR_VERIFIED', doctor, { hprNumber: doctor.hprNumber });
   doctor.hprVerifiedAt = new Date();
   doctor.hprVerifiedBy = req.user._id;
   await doctor.save();
@@ -89,12 +104,7 @@ export async function verifyHpr(req, res) {
 // POST /admin/users/:id/block  Stops all access in this federation at once
 export async function block(req, res) {
   const doctor = await findDoctor(req);
-  await writeLog({
-    action: 'USER_BLOCKED',
-    actor: req.user,
-    federation: req.federationId,
-    details: { user: doctor._id },
-  });
+  await log(req, 'USER_BLOCKED', doctor);
   const result = await Access.updateMany(
     { user: doctor._id, federation: req.federationId, revokedAt: null },
     { revokedAt: new Date(), revokedBy: req.user._id }
