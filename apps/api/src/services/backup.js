@@ -14,8 +14,9 @@ import { AuditLog } from '../models/AuditLog.js';
 import { File } from '../models/File.js';
 import { Item } from '../models/Item.js';
 import { Note } from '../models/Note.js';
+import { Patient } from '../models/Patient.js';
 import { verifyLog, writeLog } from './audit.js';
-import { deleteContents, deletedEntries, missingNotes } from './deletions.js';
+import { deleteContents, deletedEntries, deletePatient, missingNotes } from './deletions.js';
 import { openNote } from './journal.js';
 
 const { BSON } = mongoose.mongo;
@@ -91,7 +92,7 @@ async function loadIndex(target) {
 // Copies of deleted files are kept as long as the database copies, and then removed
 async function forgetFiles(target, now) {
   const at = { $lt: new Date(now - KEEP_DAYS * DAY), $gt: new Date(now - 2 * KEEP_DAYS * DAY) };
-  const actions = ['ENTRY_DELETED', 'FILE_DELETED', 'DRAFT_DELETED'];
+  const actions = ['ENTRY_DELETED', 'PATIENT_DELETED', 'DELETION_REAPPLIED', 'FILE_DELETED', 'DRAFT_DELETED'];
   for await (const { federation, details } of AuditLog.find({ action: { $in: actions }, at }).lean().cursor()) {
     for (const id of [details.file, ...(details.files ?? [])].filter(Boolean)) {
       if (await File.exists({ _id: id })) continue;
@@ -111,10 +112,17 @@ async function repeatDeletions(from) {
       files: await File.find({ _id: { $in: entry.files } }),
       items: await Item.find({ _id: { $in: entry.items } }),
     };
-    if (!Object.values(contents).some((list) => list.length)) continue;
+    const whole = Boolean(entry.whole && (await Patient.exists({ _id: patient })));
+    if (!whole && !Object.values(contents).some((list) => list.length)) continue;
     const { notes, files, items } = entry;
-    await writeLog({ action: 'DELETION_REAPPLIED', federation, patient, details: { notes, files, items } });
-    await deleteContents(contents);
+    await writeLog({
+      action: 'DELETION_REAPPLIED',
+      federation,
+      patient,
+      details: { notes, files, items, ...(whole && { whole }) },
+    });
+    if (whole) await deletePatient(patient, contents);
+    else await deleteContents(contents);
     repeated += 1;
   }
   return repeated;

@@ -20,7 +20,15 @@ const TEXT = '#12262F';
 // about: who it concerns, at the bottom of every page
 function startDocument(output, { title, about, made, texts }) {
   const { t } = texts;
-  const pdf = new PDFDocument({ size: 'A4', margin: MARGIN, autoFirstPage: false, info: { Title: title } });
+  // PDF/A: fonts and colours are inside the file, so it can be read in many years
+  const pdf = new PDFDocument({
+    size: 'A4',
+    margin: MARGIN,
+    autoFirstPage: false,
+    info: { Title: title },
+    pdfVersion: '1.7',
+    subset: 'PDF/A-2b',
+  });
   pdf.registerFont('normal', join(fonts, 'DejaVuSans.ttf'));
   pdf.registerFont('bold', join(fonts, 'DejaVuSans-Bold.ttf'));
 

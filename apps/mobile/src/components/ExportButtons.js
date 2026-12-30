@@ -6,8 +6,8 @@ import { useLanguage } from '../i18n';
 import { deleteExports, printExport, saveExport, shareExport } from '../lib/exportFile';
 import { Button, Notice } from './ui';
 
-// Prints, shares or downloads a PDF from the API
-export function ExportButtons({ path, disabled = false }) {
+// Prints, shares or downloads a PDF from the API, or shares or downloads a zip file
+export function ExportButtons({ path, name: fileName = 'SportJournal.pdf', disabled = false }) {
   const { t } = useLanguage();
   const { session } = useSession();
   const [working, setWorking] = useState(null);
@@ -20,7 +20,7 @@ export function ExportButtons({ path, disabled = false }) {
     setFailed(false);
     setWorking(name);
     try {
-      await action(path, session.token);
+      await action(path, session.token, fileName);
     } catch (error) {
       // Closing the print window on iOS is not an error
       if (!/did not complete/i.test(error?.message ?? '')) setFailed(true);
@@ -42,10 +42,10 @@ export function ExportButtons({ path, disabled = false }) {
     <>
       {failed ? <Notice tone="danger">{t('ERROR_EXPORT_FAILED')}</Notice> : null}
       {Platform.OS === 'web' ? (
-        button('save', 'EXPORT_DOWNLOAD', saveExport)
+        button('save', fileName.endsWith('.pdf') ? 'EXPORT_DOWNLOAD' : 'EXPORT_DOWNLOAD_FILE', saveExport)
       ) : (
         <>
-          {button('print', 'EXPORT_PRINT', printExport)}
+          {fileName.endsWith('.pdf') ? button('print', 'EXPORT_PRINT', printExport) : null}
           {button('share', 'EXPORT_SHARE', shareExport, 'secondary')}
         </>
       )}

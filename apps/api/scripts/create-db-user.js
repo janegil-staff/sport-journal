@@ -14,10 +14,10 @@ if (!atlas && (!MONGODB_ADMIN_URI || !DB_PASSWORD)) throw new Error('Set MONGODB
 
 const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'passkeys', 'passkeychallenges', 'blocks', 'patients', 'drafts', 'items', 'files'];
 // Can be read and added to, but never changed or deleted
-const appendOnly = ['auditlogs', 'overrides', 'deletions'];
+const appendOnly = ['auditlogs', 'deletions'];
 // Can be deleted when the law allows it, but never changed. The nightly backup finds notes
 // that are gone without a deletion in the access log.
-const neverChanged = ['notes'];
+const neverChanged = ['notes', 'overrides'];
 const setup = ['createCollection', 'createIndex', 'listIndexes'];
 
 const privileges = [

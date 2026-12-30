@@ -20,6 +20,7 @@ journalRoutes.post('/blocks/:id/end', requireAccess('WRITE'), blocks.end);
 journalRoutes.post('/patients/:id/override', requireAccess('READ'), blocks.override);
 // The controller checks who may delete what
 journalRoutes.post('/deletions', requireAccess('READ'), deletions.create);
+journalRoutes.post('/patients/:id/delete', requireAccess('READ'), deletions.removePatient);
 
 journalRoutes.post('/patients/:id/drafts', requireAccess('WRITE'), journal.createDraft);
 journalRoutes.get('/drafts/:id', requireAccess('WRITE'), journal.showDraft);

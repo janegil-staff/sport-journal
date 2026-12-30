@@ -46,6 +46,13 @@ export default function Home() {
               onPress={() => router.push({ pathname: '/journal/sheet', params: { accessId: access.id } })}
             />
           ) : null}
+          {access.status === 'ACTIVE' && ['EXPORT', 'RESPONSIBLE'].every((right) => access.rights.includes(right)) ? (
+            <Button
+              title={t('HANDOVER_TITLE')}
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/journal/handover', params: { accessId: access.id } })}
+            />
+          ) : null}
         </Card>
       ))}
       {accesses.length ? null : <Notice>{t(role === 'admin' ? 'HOME_ADMIN_INFO' : 'HOME_NO_ACCESS')}</Notice>}

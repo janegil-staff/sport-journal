@@ -137,7 +137,7 @@ and then change `MONGODB_URI`. Everyone must sign in again.
 
 - Each data controller must appoint a doctor who is responsible for the journals. Give that doctor
   the right "Appointed by the data controller" in the web admin.
-- Deleting a whole patient, and handing journals over to Nasjonalarkivet when a federation stops
-  (pasientjournalforskriften § 17). Today each journal can be exported for an archive as a PDF.
-- A written routine for when the internet or the system is down
+- Ask Norsk helsearkiv whether the archive file (one PDF/A for each patient and a list) meets their
+  requirements, before a federation stops. It has not been checked with an official PDF/A validator.
+- The data controller must approve the routine for when the internet or the system is down
 - An independent security test

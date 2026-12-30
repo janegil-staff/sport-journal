@@ -25,7 +25,7 @@ import {
   presentListedNote,
   presentNote,
 } from '../services/journal.js';
-import { basisOf, findPatient, rightsFor } from '../services/patients.js';
+import { basisOf, findPatient, isResponsible, mayDeleteEmpty, rightsFor } from '../services/patients.js';
 
 const longText = z.string().max(10_000).default('');
 const contentSchema = z.object({
@@ -160,6 +160,13 @@ export async function show(req, res) {
     canWrite: rights.includes('WRITE'),
     canAttach: rights.includes('ATTACH'),
     canExport: rights.includes('EXPORT'),
+    // On what grounds this doctor may delete the whole journal
+    canDeletePatient: [
+      ...(!view.applies && ![everyNote, everyItem, everyFile].some((list) => list.length) && mayDeleteEmpty(patient, req.user, req.accesses)
+        ? ['EMPTY']
+        : []),
+      ...(isResponsible(patient, req.accesses) ? ['HANDED_OVER'] : []),
+    ],
   });
 }
 

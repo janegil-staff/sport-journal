@@ -18,33 +18,37 @@ export function deleteExports() {
   }
 }
 
-async function download(path, token) {
+async function download(path, token, name) {
   deleteExports();
   folder().create({ intermediates: true, idempotent: true });
-  const file = await File.downloadFileAsync(`${API_URL}${path}`, new File(folder(), 'SportJournal.pdf'), {
+  const file = await File.downloadFileAsync(`${API_URL}${path}`, new File(folder(), name), {
     headers: { Authorization: `Bearer ${token}` },
     idempotent: true,
   });
   return file.uri;
 }
 
-export async function printExport(path, token) {
-  await Print.printAsync({ uri: await download(path, token) });
+export async function printExport(path, token, name) {
+  await Print.printAsync({ uri: await download(path, token, name) });
 }
 
-export async function shareExport(path, token) {
-  const uri = await download(path, token);
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+const types = {
+  pdf: { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' },
+  zip: { mimeType: 'application/zip', UTI: 'public.zip-archive' },
+};
+
+export async function shareExport(path, token, name) {
+  await Sharing.shareAsync(await download(path, token, name), types[name.split('.').at(-1)]);
 }
 
 // In the browser
-export async function saveExport(path, token) {
+export async function saveExport(path, token, name) {
   const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new Error('Export failed');
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'SportJournal.pdf';
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

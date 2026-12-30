@@ -3,16 +3,16 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { CheckList } from '../../components/CheckList';
+import { ChoosePatients } from '../../components/ChoosePatients';
 import { ExportButtons } from '../../components/ExportButtons';
 import { Loading } from '../../components/Loading';
-import { Button, Card, Notice, Screen } from '../../components/ui';
+import { Notice, Screen } from '../../components/ui';
 import { useLoad } from '../../components/useLoad';
 import { useLanguage } from '../../i18n';
 import { colors } from '../../theme';
 
 export default function EmergencySheet() {
-  const { t, language, formatDate } = useLanguage();
+  const { t, language } = useLanguage();
   const { accessId } = useLocalSearchParams();
   const team = `/export/teams/${encodeURIComponent(accessId)}`;
   const { data, error } = useLoad(`${team}/patients`);
@@ -27,24 +27,7 @@ export default function EmergencySheet() {
   return (
     <Screen>
       <Text style={styles.help}>{t('SHEET_HELP')}</Text>
-      <Card title={t('SHEET_CHOOSE')}>
-        <CheckList
-          options={patients.map(({ id, name, birthDate }) => ({ value: id, label: `${name}, ${formatDate(birthDate)}` }))}
-          values={ids}
-          onChange={setChosen}
-          empty={t('PATIENT_EMPTY')}
-        />
-        {all.length ? (
-          <>
-            <Text style={styles.help}>{t('SHEET_COUNT', { count: ids.length, all: all.length })}</Text>
-            <Button
-              title={t(ids.length ? 'SHEET_CLEAR' : 'SHEET_ALL')}
-              variant="secondary"
-              onPress={() => setChosen(ids.length ? [] : all)}
-            />
-          </>
-        ) : null}
-      </Card>
+      <ChoosePatients title={t('SHEET_CHOOSE')} patients={patients} chosen={ids} onChange={setChosen} />
       <Notice>{t('SHEET_WARNING')}</Notice>
       <ExportButtons path={`${team}/emergency-sheet?patients=${ids.join(',')}&language=${language}`} disabled={!ids.length} />
     </Screen>

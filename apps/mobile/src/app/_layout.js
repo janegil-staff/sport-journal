@@ -36,6 +36,8 @@ function Navigation() {
         <Stack.Screen name="journal/delete" options={{ title: t('DELETE') }} />
         <Stack.Screen name="journal/export" options={{ title: t('EXPORT_TITLE') }} />
         <Stack.Screen name="journal/sheet" options={{ title: t('SHEET_TITLE') }} />
+        <Stack.Screen name="journal/handover" options={{ title: t('HANDOVER_TITLE') }} />
+        <Stack.Screen name="journal/remove" options={{ title: t('REMOVE_TITLE') }} />
         <Stack.Screen name="journal/item" options={{ title: t('NAV_JOURNAL') }} />
         <Stack.Screen name="journal/write" options={{ title: t('NOTE_NEW') }} />
         <Stack.Screen name="journal/[id]" options={{ title: t('NOTE_TITLE') }} />

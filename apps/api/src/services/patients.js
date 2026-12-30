@@ -42,6 +42,20 @@ export function rightsFor(patient, accesses) {
   return [...new Set(own.flatMap(({ rights }) => rights))];
 }
 
+// Appointed for every team the patient belongs to
+export const isResponsible = (patient, accesses) =>
+  patient.teams.every((team) =>
+    accesses.some(
+      (access) =>
+        access.federation.equals(patient.federation) && access.team === team && access.rights.includes('RESPONSIBLE')
+    )
+  );
+
+// An empty journal can also be deleted by the doctor who registered the patient
+export const mayDeleteEmpty = (patient, user, accesses) =>
+  isResponsible(patient, accesses) ||
+  (patient.createdBy.equals(user._id) && rightsFor(patient, accesses).includes('WRITE'));
+
 export const basisOf = (access) => `${access.team}, ${access.event}`;
 
 export function presentListed(patient, accesses) {

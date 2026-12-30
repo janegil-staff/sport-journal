@@ -5,10 +5,10 @@ import { pdfTexts } from '../lib/pdfTexts.js';
 import * as v from '../lib/validate.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Federation } from '../models/Federation.js';
-import { File } from '../models/File.js';
+import { Deletion } from '../models/Deletion.js';
 import { Item } from '../models/Item.js';
-import { Note } from '../models/Note.js';
 import { Patient } from '../models/Patient.js';
+import { loadJournal, presentHandover, writeArchive } from '../services/archive.js';
 import { writeLog } from '../services/audit.js';
 import { blockedJournals, stopIfAnyBlocked, viewFor } from '../services/blocks.js';
 import { writeAccessLog, writeEmergencySheet, writeJournal } from '../services/journalPdf.js';
@@ -44,8 +44,8 @@ async function prepare(req, action) {
 
 // The PDF is sent while it is being made. If that fails, the connection is cut,
 // so nobody gets a document that looks complete but isn't.
-async function send(res, name, write) {
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${name}.pdf"` });
+async function send(res, name, write, type = 'pdf') {
+  res.set({ 'Content-Type': `application/${type}`, 'Content-Disposition': `attachment; filename="${name}.${type}"` });
   try {
     await write();
   } catch (error) {
@@ -57,16 +57,9 @@ async function send(res, name, write) {
 // GET /export/patients/:id/journal
 export async function journal(req, res) {
   const { patient, access, ...options } = await prepare(req, 'JOURNAL_EXPORTED');
-  const [items, allNotes, files] = await Promise.all([
-    Item.find({ patient: patient._id }).sort({ addedAt: 1 }),
-    Note.find({ patient: patient._id }).sort({ version: -1 }),
-    File.find({ patient: patient._id, draft: null }).sort({ addedAt: 1 }),
-  ]);
-  const byRoot = Map.groupBy(allNotes, ({ root }) => String(root));
-  const notes = [...byRoot.values()].sort(([a], [b]) => b.consultationAt - a.consultationAt);
-
+  const contents = await loadJournal(patient._id);
   await send(res, 'journal', () =>
-    writeJournal(res, { ...options, person: presentPatient(patient, access), teams: patient.teams, items, notes, files })
+    writeJournal(res, { ...options, person: presentPatient(patient, access), teams: patient.teams, ...contents })
   );
 }
 
@@ -105,13 +98,18 @@ export async function teamPatients(req, res) {
   res.json({ patients: patients.map((patient) => presentListed(patient, [access])) });
 }
 
+async function chosenPatients(ids, access) {
+  const patients = await Patient.find({ $and: [{ _id: { $in: ids } }, scope([access])] }).sort({ nameKey: 1 });
+  // Never a document that is missing somebody without saying so
+  if (patients.length !== ids.length) throw new HttpError(404, 'NOT_FOUND');
+  return patients;
+}
+
 // GET /export/teams/:accessId/emergency-sheet?patients=id,id
 export async function emergencySheet(req, res) {
   const { patients: ids, language } = v.parse(sheetSchema, req.query);
   const access = teamAccess(req);
-  const patients = await Patient.find({ $and: [{ _id: { $in: ids } }, scope([access])] }).sort({ nameKey: 1 });
-  // Never a sheet that is missing somebody without saying so
-  if (patients.length !== ids.length) throw new HttpError(404, 'NOT_FOUND');
+  const patients = await chosenPatients(ids, access);
 
   const [{ name: federation }, items, blocked] = await Promise.all([
     Federation.findById(access.federation),
@@ -134,4 +132,41 @@ export async function emergencySheet(req, res) {
       texts: pdfTexts(language),
     })
   );
+}
+
+// Handing over journals is for the doctor the data controller has appointed
+function responsibleAccess(req) {
+  const access = teamAccess(req);
+  if (!access.rights.includes('RESPONSIBLE')) throw new HttpError(403, 'NOT_RESPONSIBLE');
+  return access;
+}
+
+// GET /export/teams/:accessId/archive?patients=id,id
+// Has blocked information too, with what the patient asked for. The appointed doctor can end
+// blocks, and whoever takes over the journal must know about them.
+export async function archive(req, res) {
+  const { patients: ids, language } = v.parse(sheetSchema, req.query);
+  const access = responsibleAccess(req);
+  const patients = await chosenPatients(ids, access);
+  const { name: federation } = await Federation.findById(access.federation);
+  await logTeam(req, access, 'ARCHIVE_EXPORTED', patients);
+  const people = patients.map((patient) => ({ patient, person: presentPatient(patient, access) }));
+  await send(
+    res,
+    'archive',
+    () => writeArchive(res, { people, federation, by: req.user.name, texts: pdfTexts(language) }),
+    'zip'
+  );
+}
+
+// GET /export/teams/:accessId/handovers  Where the journals that are no longer here have gone
+export async function handovers(req, res) {
+  const access = responsibleAccess(req);
+  const found = await Deletion.find({
+    federation: access.federation,
+    kind: 'PATIENT',
+    ground: 'HANDED_OVER',
+    teams: access.team,
+  }).sort({ at: -1 });
+  res.json({ handovers: found.map(presentHandover) });
 }

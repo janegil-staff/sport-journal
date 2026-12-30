@@ -1,9 +1,13 @@
 // apps/api/src/services/deletions.js
 // The only place that deletes from the journal. Notes are otherwise never changed or deleted.
+import { Block } from '../models/Block.js';
+import { Draft } from '../models/Draft.js';
 import { File } from '../models/File.js';
 import { Item } from '../models/Item.js';
 import { Note } from '../models/Note.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { Override } from '../models/Override.js';
+import { Patient } from '../models/Patient.js';
 import { storage } from './storage.js';
 
 const ids = (documents) => documents.map(({ _id }) => _id);
@@ -27,9 +31,29 @@ export async function deleteContents({ notes, files, items }) {
   if (notes.length) await Note.collection.deleteMany({ _id: { $in: ids(notes) } });
 }
 
+// Everything in the journal, also files in drafts
+export async function journalOf(patient) {
+  const [notes, files, items] = await Promise.all([
+    Note.find({ patient }),
+    File.find({ patient }),
+    Item.find({ patient }),
+  ]);
+  return { notes, files, items };
+}
+
+// The person last, so it can be tried again if something stops halfway. The access log and
+// the records of what was deleted are kept.
+export async function deletePatient(patient, contents) {
+  await deleteContents(contents);
+  await Draft.deleteMany({ patient });
+  await Block.deleteMany({ patient });
+  await Override.deleteMany({ patient });
+  await Patient.deleteOne({ _id: patient });
+}
+
 export const contentIds = ({ notes, files, items }) => ({ notes: ids(notes), files: ids(files), items: ids(items) });
 
-const DELETED = ['ENTRY_DELETED', 'DELETION_REAPPLIED'];
+const DELETED = ['ENTRY_DELETED', 'PATIENT_DELETED', 'DELETION_REAPPLIED'];
 
 // Every lawful deletion, from the log
 export async function deletedEntries() {
@@ -41,6 +65,7 @@ export async function deletedEntries() {
     notes: details.notes ?? [],
     files: details.files ?? [],
     items: details.items ?? [],
+    whole: details.whole ?? false, // The person too
   }));
 }
 

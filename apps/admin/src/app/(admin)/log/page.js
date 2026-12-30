@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { getTexts } from '@/lib/language';
 
 function describe({ action, details, basis }, { t, date }) {
-  if (action === 'PATIENTS_LISTED') return `${t('LOG_COUNT', { count: details.count })} · ${basis}`;
+  if (details?.count && basis) return `${t('LOG_COUNT', { count: details.count })} · ${basis}`;
   if (basis) return basis;
   if (action === 'ACCESS_GRANTED') {
     return `${details.team}, ${details.event}, ${date(details.from)} – ${date(details.to)}`;

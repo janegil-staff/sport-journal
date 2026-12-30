@@ -152,6 +152,14 @@ export default function Patient() {
           onPress={() => router.push({ pathname: '/journal/export', params: { patientId: patient.id } })}
         />
       ) : null}
+      {/* An older API doesn't answer with this */}
+      {journal.canDeletePatient?.length ? (
+        <Button
+          title={t('REMOVE_TITLE')}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/journal/remove', params: { patientId: patient.id } })}
+        />
+      ) : null}
     </Screen>
   );
 }
