@@ -1,6 +1,8 @@
 // src/components/ui.js
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../context/session';
 import { useLanguage } from '../i18n';
 import { colors, maxWidth, radius, space } from '../theme';
@@ -13,6 +15,11 @@ export function Screen({ children, centered = false }) {
   const column = useRef(null);
   const { session } = useSession();
   const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
+  // Android draws the page behind the system buttons. The tab bar already makes room for
+  // them, and iOS does it by itself (contentInsetAdjustmentBehavior).
+  const hasTabBar = useContext(BottomTabBarHeightContext) !== undefined;
+  const buttons = Platform.OS === 'android' && !hasTabBar ? insets.bottom : 0;
   const scrollTo = useMemo(
     () => (node) =>
       node?.measureLayout(
@@ -26,7 +33,7 @@ export function Screen({ children, centered = false }) {
     <ScrollView
       ref={scroll}
       style={styles.screen}
-      contentContainerStyle={[styles.content, centered && styles.centered]}
+      contentContainerStyle={[styles.content, centered && styles.centered, { paddingBottom: space.md + buttons }]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets

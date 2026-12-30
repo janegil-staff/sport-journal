@@ -54,7 +54,7 @@ function Activation({ linkToken }) {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <Screen centered={!setup}>
         <Text accessibilityRole="header" style={styles.title}>
           {setup ? t('ACTIVATE_WELCOME', { name: setup.name }) : t('ACTIVATE_TITLE')}

@@ -64,7 +64,7 @@ export default function SignIn() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
       <Screen centered>
         <View style={styles.brand}>
           <Text accessibilityRole="header" style={styles.name}>
