@@ -48,7 +48,7 @@ export async function startActivation(inviteToken) {
       method: 'POST',
       body: { inviteToken: String(inviteToken) },
     });
-    return { name, email, secret, qr: await QRCode.toDataURL(otpauthUrl, { width: 220, margin: 2 }) };
+    return { name, email, secret, otpauthUrl, qr: await QRCode.toDataURL(otpauthUrl, { width: 220, margin: 2 }) };
   });
 }
 

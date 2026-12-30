@@ -6,6 +6,7 @@
   "AUTH_CONTINUE": "Fortsett",
   "AUTH_EMAIL": "E-post",
   "AUTH_EXPIRED": "Du ble logget ut på grunn av inaktivitet.",
+  "AUTH_LOST": "Mistet telefonen eller glemt passordet? Kontakt administratoren i særforbundet.",
   "AUTH_PASSWORD": "Passord",
   "AUTH_SIGN_IN": "Logg inn",
   "AUTH_SIGN_OUT": "Logg ut",

@@ -36,6 +36,13 @@ export async function resendInvite(id) {
   });
 }
 
+export async function resetDoctor(id) {
+  return change(async () => {
+    const { inviteSent } = await api(`/admin/users/${segment(id)}/reset`, { method: 'POST' });
+    return inviteSent ? { ok: 'RESET_DONE' } : { warning: 'RESET_NO_MAIL' };
+  });
+}
+
 export async function verifyHpr(id, previous, form) {
   return change(async () => {
     if (form.get('checked') !== 'yes') return { error: 'INVALID_INPUT' };

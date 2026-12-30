@@ -1,0 +1,93 @@
+// apps/api/test/reset.test.js
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { startApi } from './helpers.js';
+
+let api;
+let models;
+let lib;
+const outbox = [];
+const people = {};
+const as = (name, method, path, body) => api.call(method, path, { token: people[name].token, body });
+
+before(async () => {
+  api = await startApi('reset');
+  models = Object.assign(
+    {},
+    ...(await Promise.all(['Access', 'AuditLog', 'Federation', 'User'].map((name) => import(`../src/models/${name}.js`))))
+  );
+  lib = {
+    ...(await import('../src/lib/crypto.js')),
+    ...(await import('../src/lib/dates.js')),
+    ...(await import('../src/lib/totp.js')),
+  };
+  const { mailer } = await import('../src/services/mail.js');
+  mailer.send = async (message) => outbox.push(message);
+
+  const volley = await models.Federation.create({ name: 'Volley' });
+  const handball = await models.Federation.create({ name: 'Handball' });
+  const secret = lib.createSecret();
+  for (const [name, role, federations] of [
+    ['doctor', 'doctor', [volley, handball]],
+    ['admin', 'admin', [volley]],
+    ['stranger', 'admin', [await models.Federation.create({ name: 'Basket' })]],
+  ]) {
+    const user = await models.User.create({
+      name,
+      email: `${name}@test.no`,
+      role,
+      federations: federations.map(({ _id }) => _id),
+      active: true,
+      passwordHash: await lib.hashPassword('the-old-password'),
+      totpSecret: lib.encrypt(secret),
+    });
+    people[name] = { user, secret, token: await api.tokenFor(user) };
+  }
+  await models.Access.create({
+    user: people.doctor.user._id,
+    federation: volley._id,
+    team: 'U20',
+    event: 'EM',
+    from: lib.todayInOslo(),
+    to: lib.todayInOslo(),
+    rights: ['READ'],
+    grantedBy: people.admin.user._id,
+  });
+});
+
+after(() => api?.stop());
+
+test('a reset ends the old sign-in and gives a new one', async () => {
+  const { id } = people.doctor.user;
+  assert.equal((await as('stranger', 'POST', `/admin/users/${id}/reset`)).status, 404);
+  assert.equal((await as('doctor', 'POST', `/admin/users/${id}/reset`)).status, 403);
+  assert.equal((await as('doctor', 'GET', '/auth/me')).status, 200);
+
+  const reset = await as('admin', 'POST', `/admin/users/${id}/reset`);
+  assert.deepEqual(reset.body, { inviteSent: true });
+  assert.equal(outbox[0].to, 'doctor@test.no');
+  assert.match(outbox[0].subject, /New sign-in/);
+
+  // Nothing old works
+  assert.equal((await as('doctor', 'GET', '/auth/me')).status, 401);
+  const login = (password) => api.call('POST', '/auth/login', { body: { email: 'doctor@test.no', password } });
+  assert.equal((await login('the-old-password')).body.code, 'INVALID_LOGIN');
+  assert.equal((await as('admin', 'POST', `/admin/users/${id}/reset`)).body.code, 'NOT_ACTIVE');
+
+  // The link gives a new authenticator key and password
+  const inviteToken = outbox[0].text.match(/activate#([\w-]+)/)[1];
+  const { secret } = (await api.call('POST', '/auth/activate/start', { body: { inviteToken } })).body;
+  assert.notEqual(secret, people.doctor.secret);
+  const code = lib.codeForStep(secret, lib.currentStep());
+  const body = { inviteToken, password: 'a-brand-new-password', code };
+  assert.equal((await api.call('POST', '/auth/activate', { body })).status, 204);
+  assert.equal((await api.call('POST', '/auth/activate', { body })).status, 401);
+
+  const { challengeId } = (await login('a-brand-new-password')).body;
+  const next = lib.codeForStep(secret, lib.currentStep() + 1);
+  const signedIn = await api.call('POST', '/auth/verify', { body: { challengeId, code: next } });
+  assert.equal(signedIn.status, 200);
+  assert.equal(signedIn.body.user.access.team, 'U20', 'the access is kept');
+
+  assert.equal(await models.AuditLog.countDocuments({ action: 'SIGN_IN_RESET' }), 2, 'logged in both federations');
+});

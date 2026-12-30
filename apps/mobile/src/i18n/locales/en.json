@@ -6,6 +6,7 @@
   "AUTH_CONTINUE": "Continue",
   "AUTH_EMAIL": "Email",
   "AUTH_EXPIRED": "You were signed out because of inactivity.",
+  "AUTH_LOST": "Lost your phone or forgotten your password? Contact the administrator in your federation.",
   "AUTH_PASSWORD": "Password",
   "AUTH_SIGN_IN": "Sign in",
   "AUTH_SIGN_OUT": "Sign out",

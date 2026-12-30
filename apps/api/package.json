@@ -12,6 +12,7 @@
     "seed": "node --env-file=.env scripts/seed.js",
     "unseed": "node --env-file=.env scripts/unseed.js",
     "code": "node --env-file=.env scripts/code.js",
+    "reset-sign-in": "node --env-file-if-exists=.env scripts/reset-sign-in.js",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
     "create-db-user": "node scripts/create-db-user.js",
     "test": "node --test test/*.test.js"

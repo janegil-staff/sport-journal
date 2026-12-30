@@ -114,6 +114,9 @@ button:disabled { opacity: 0.6; cursor: progress; }
 button.secondary, .button.secondary { background: var(--surface); color: var(--primary); }
 button.danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
 
+.phone-only { justify-content: center; }
+@media (hover: hover) and (pointer: fine) { .phone-only { display: none; } }
+
 .languages { display: flex; gap: 0.25rem; }
 .languages button { min-height: 40px; padding: 0.25rem 0.75rem; background: transparent; border-color: transparent; color: var(--muted); }
 .languages button[aria-pressed='true'] { background: var(--primary-soft); color: var(--primary); }

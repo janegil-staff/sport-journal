@@ -14,6 +14,7 @@ export default async function SignInPage({ searchParams }) {
       </header>
       {expired ? <p className="message">{t('AUTH_EXPIRED')}</p> : null}
       <SignInForm />
+      <p className="muted">{t('AUTH_LOST')}</p>
       <LanguagePicker />
     </main>
   );

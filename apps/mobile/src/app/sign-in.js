@@ -123,6 +123,7 @@ export default function SignIn() {
           </Card>
         )}
 
+        <Text style={styles.help}>{t('AUTH_LOST')}</Text>
         <LanguagePicker />
       </Screen>
     </SafeAreaView>

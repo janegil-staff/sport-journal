@@ -7,7 +7,7 @@ import { Access } from '../models/Access.js';
 import { User } from '../models/User.js';
 import { presentAccess } from '../services/access.js';
 import { writeLog } from '../services/audit.js';
-import { createInvite, sendInvite } from '../services/invite.js';
+import { createInvite, resetSignIn, sendInvite } from '../services/invite.js';
 
 const present = (user) => ({
   id: String(user._id),
@@ -88,6 +88,16 @@ export async function resendInvite(req, res) {
   const result = await User.updateOne({ _id: doctor._id, active: false }, fields);
   if (result.matchedCount !== 1) throw new HttpError(409, 'ALREADY_ACTIVE');
   res.json({ inviteSent: await sendInvite(doctor, token) });
+}
+
+// POST /admin/users/:id/reset  After a lost phone or a forgotten password.
+// The link goes to the doctor's own email, so the admin can't use it.
+export async function reset(req, res) {
+  const doctor = await findDoctor(req);
+  if (!doctor.active) throw new HttpError(409, 'NOT_ACTIVE');
+  const inviteSent = await resetSignIn(doctor, req.user);
+  if (inviteSent === null) throw new HttpError(409, 'NOT_ACTIVE');
+  res.json({ inviteSent });
 }
 
 // POST /admin/users/:id/verify-hpr

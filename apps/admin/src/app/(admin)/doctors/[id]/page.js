@@ -5,6 +5,7 @@ import {
   changeLastDay,
   grantAccess,
   resendInvite,
+  resetDoctor,
   revokeAccess,
   verifyHpr,
 } from '@/actions/doctors';
@@ -51,7 +52,16 @@ export default async function DoctorPage({ params }) {
           <ActionForm action={resendInvite.bind(null, user.id)} submit={t('DOCTOR_INVITE_RESEND')} variant="secondary">
             <p>{t('DOCTOR_INVITE_HELP')}</p>
           </ActionForm>
-        ) : null}
+        ) : (
+          <ActionForm
+            action={resetDoctor.bind(null, user.id)}
+            submit={t('RESET_BUTTON')}
+            variant="secondary"
+            confirm={t('RESET_CONFIRM', { name: user.name, email: user.email })}
+          >
+            <p>{t('RESET_HELP')}</p>
+          </ActionForm>
+        )}
       </section>
 
       {!user.hprVerifiedAt ? (

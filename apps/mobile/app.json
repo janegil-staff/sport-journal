@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "no.codelab.sportjournal"
+      "bundleIdentifier": "no.codelab.sportjournal",
+      "infoPlist": {}
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +19,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "no.codelab.sportjournal",
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -46,6 +50,17 @@
         }
       ],
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "694b97e7-bb85-41a6-99fb-e2053d231649"
+      }
+    },
+    "owner": "janstovr"
   }
 }

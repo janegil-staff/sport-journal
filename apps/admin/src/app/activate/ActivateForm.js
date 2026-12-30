@@ -68,6 +68,9 @@ export function ActivateForm() {
           autoComplete="new-password"
         />
         <p>{t('ACTIVATE_SCAN')}</p>
+        <a className="button secondary phone-only" href={setup.otpauthUrl}>
+          {t('ACTIVATE_OPEN_APP')}
+        </a>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={setup.qr} alt="QR" width={220} height={220} />
         <p className="muted">

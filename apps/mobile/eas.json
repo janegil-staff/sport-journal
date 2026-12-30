@@ -7,11 +7,18 @@
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://FILL-IN.ondigitalocean.app"
+        "EXPO_PUBLIC_API_URL": "https://monkfish-app-kzawi.ondigitalocean.app"
       }
     },
     "production": {
       "autoIncrement": true
+    },
+    "apk": {
+      "extends": "test",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }

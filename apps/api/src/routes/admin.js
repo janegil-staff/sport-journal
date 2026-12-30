@@ -14,6 +14,7 @@ adminRoutes.get('/users', users.list);
 adminRoutes.post('/users', users.create);
 adminRoutes.get('/users/:id', users.show);
 adminRoutes.post('/users/:id/invite', users.resendInvite);
+adminRoutes.post('/users/:id/reset', users.reset);
 adminRoutes.post('/users/:id/verify-hpr', users.verifyHpr);
 adminRoutes.post('/users/:id/block', users.block);
 
