@@ -44,6 +44,8 @@ export const config = {
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   trustProxy: Number(process.env.TRUST_PROXY ?? 0),
   encryptionKey,
+  // For checking setup codes without storing them readable
+  setupCodeKey: Buffer.from(hkdfSync('sha256', encryptionKey, '', 'setup-code', 32)),
   // For the seal that shows a signed note is unchanged
   noteKey: Buffer.from(hkdfSync('sha256', key('AUDIT_KEY'), '', 'note-seal', 32)),
   auditKey: key('AUDIT_KEY'),
@@ -58,6 +60,7 @@ export const config = {
 
   challengeMs: 5 * MINUTE,
   maxCodeAttempts: 5,
+  maxSetupAttempts: 5, // Then a new invitation is needed
   maxPasswordAttempts: 5,
   lockMs: 15 * MINUTE,
   sessionIdleMs: 30 * MINUTE,

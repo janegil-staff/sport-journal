@@ -30,11 +30,13 @@ function Activation({ linkToken }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [link, setLink] = useState('');
+  const [setupCode, setSetupCode] = useState('');
   const [setup, setSetup] = useState(null);
   const [error, setError] = useState(null); // { field, text }
   const [loading, setLoading] = useState(false);
 
   async function start() {
+    if (loading || setupCode.length !== 8) return;
     const token = linkToken ?? inviteToken(link);
     if (!token) {
       setError({ field: 'link', text: t('ACTIVATE_LINK_INVALID') });
@@ -43,9 +45,9 @@ function Activation({ linkToken }) {
     setError(null);
     setLoading(true);
     try {
-      setSetup({ ...(await authApi.startActivation(token)), token });
+      setSetup({ ...(await authApi.startActivation(token, setupCode)), token, setupCode });
     } catch (e) {
-      setError({ text: errorText(t, e) });
+      setError({ field: e.code === 'INVALID_SETUP_CODE' ? 'setupCode' : undefined, text: errorText(t, e) });
     } finally {
       setLoading(false);
     }
@@ -70,11 +72,20 @@ function Activation({ linkToken }) {
                 error={error?.field === 'link' ? error.text : null}
                 autoCapitalize="none"
                 autoCorrect={false}
-                onSubmitEditing={start}
               />
             )}
+            <Field
+              label={t('ACTIVATE_SETUP_CODE')}
+              hint={t('ACTIVATE_SETUP_CODE_HELP')}
+              error={error?.field === 'setupCode' ? error.text : null}
+              value={setupCode}
+              onChangeText={(value) => setSetupCode(value.replace(/\D/g, '').slice(0, 8))}
+              keyboardType="number-pad"
+              autoComplete="off"
+              onSubmitEditing={start}
+            />
             {error && !error.field ? <Notice tone="danger">{error.text}</Notice> : null}
-            <Button title={t('ACTIVATE_START')} onPress={start} loading={loading} disabled={!linkToken && !link} />
+            <Button title={t('ACTIVATE_START')} onPress={start} loading={loading} disabled={(!linkToken && !link) || setupCode.length !== 8} />
           </Card>
         )}
         <Button title={t('AUTH_BACK')} onPress={() => router.replace('/sign-in')} variant="secondary" />
@@ -104,7 +115,7 @@ function Setup({ setup }) {
     try {
       if (password.length < 8) return setError({ field: 'password', text: t('ACTIVATE_PASSWORD_HINT') });
       if (password !== repeat) return setError({ field: 'repeat', text: t('ACTIVATE_REPEAT_WRONG') });
-      signIn(await authApi.activate(setup.token, password, code));
+      signIn(await authApi.activate(setup.token, setup.setupCode, password, code));
     } catch (e) {
       const field = { WEAK_PASSWORD: 'password', INVALID_CODE: 'code' }[e.code];
       setError({ field, text: errorText(t, e) });

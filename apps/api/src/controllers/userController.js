@@ -71,11 +71,11 @@ export async function create(req, res) {
     return res.json({ user: present(existing), inviteSent: null });
   }
 
-  const { token, fields } = createInvite();
+  const { token, setupCode, fields } = createInvite();
   const doctor = new User({ ...body, role: 'doctor', federations: [req.federationId], ...fields });
   await log(req, 'USER_CREATED', doctor, { name: doctor.name });
   await doctor.save();
-  return res.status(201).json({ user: present(doctor), inviteSent: await sendInvite(doctor, token) });
+  return res.status(201).json({ user: present(doctor), inviteSent: await sendInvite(doctor, token), setupCode });
 }
 
 // POST /admin/users/:id/invite  Sends a new invitation. The old link stops working.
@@ -84,20 +84,21 @@ export async function resendInvite(req, res) {
   if (doctor.active) throw new HttpError(409, 'ALREADY_ACTIVE');
 
   await log(req, 'INVITE_SENT', doctor);
-  const { token, fields } = createInvite();
+  const { token, setupCode, fields } = createInvite();
   const result = await User.updateOne({ _id: doctor._id, active: false }, fields);
   if (result.matchedCount !== 1) throw new HttpError(409, 'ALREADY_ACTIVE');
-  res.json({ inviteSent: await sendInvite(doctor, token) });
+  res.json({ inviteSent: await sendInvite(doctor, token), setupCode });
 }
 
 // POST /admin/users/:id/reset  After a lost phone or a forgotten password.
 // The link goes to the doctor's own email, so the admin can't use it.
+// The admin gives the doctor the setup code, so the email alone can't be used either.
 export async function reset(req, res) {
   const doctor = await findDoctor(req);
   if (!doctor.active) throw new HttpError(409, 'NOT_ACTIVE');
-  const inviteSent = await resetSignIn(doctor, req.user);
-  if (inviteSent === null) throw new HttpError(409, 'NOT_ACTIVE');
-  res.json({ inviteSent });
+  const result = await resetSignIn(doctor, req.user);
+  if (!result) throw new HttpError(409, 'NOT_ACTIVE');
+  res.json(result);
 }
 
 // POST /admin/users/:id/verify-hpr

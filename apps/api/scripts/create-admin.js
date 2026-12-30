@@ -17,7 +17,7 @@ if (await User.exists({ email })) throw new Error('The email is already in use')
 
 const federation =
   (await Federation.findOne({ name: federationName })) ?? (await Federation.create({ name: federationName }));
-const { token, fields } = createInvite();
+const { token, setupCode, fields } = createInvite();
 const admin = new User({
   name,
   email,
@@ -33,4 +33,5 @@ await writeLog({
 await admin.save();
 const sent = await sendInvite(admin, token);
 console.log(sent ? `Invitation sent to ${email}` : 'The admin was created, but the email could not be sent.');
+console.log(`Setup code: ${setupCode}. Give it by phone or in person, never by email.`);
 await disconnect();

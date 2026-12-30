@@ -19,6 +19,9 @@ const schema = new mongoose.Schema(
     active: { type: Boolean, default: false },
     inviteHash: { type: String, select: false },
     inviteExpiresAt: { type: Date, select: false },
+    // The setup code is given by phone or in person, so the emailed link is not enough alone
+    setupCodeHash: { type: String, select: false },
+    setupAttempts: { type: Number, default: 0, select: false },
 
     passwordHash: { type: String, select: false },
     totpSecret: { type: String, select: false }, // encrypted

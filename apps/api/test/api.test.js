@@ -175,20 +175,24 @@ test('from invitation to blocked access', async () => {
   assert.equal(created.body.inviteSent, true);
   assert.equal(outbox.at(-1).to, email);
   const firstToken = lastInvite();
+  assert.match(created.body.setupCode, /^\d{8}$/);
+  assert.ok(!outbox.at(-1).text.includes(created.body.setupCode), 'the code is never emailed');
   assert.ok(!JSON.stringify(created.body).includes(firstToken));
 
   // A new invitation replaces the old one
-  assert.equal((await call('POST', `/admin/users/${user.id}/invite`, { token })).body.inviteSent, true);
+  const resent = (await call('POST', `/admin/users/${user.id}/invite`, { token })).body;
+  assert.equal(resent.inviteSent, true);
+  const { setupCode } = resent;
   const inviteToken = lastInvite();
-  assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken: firstToken } })).status, 401);
+  assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken: firstToken, setupCode: created.body.setupCode } })).status, 401);
 
-  const setup = await call('POST', '/auth/activate/start', { body: { inviteToken } });
+  const setup = await call('POST', '/auth/activate/start', { body: { inviteToken, setupCode } });
   const code = codeForStep(setup.body.secret, currentStep());
-  const short = await call('POST', '/auth/activate', { body: { inviteToken, password: 'short', code } });
+  const short = await call('POST', '/auth/activate', { body: { inviteToken, setupCode, password: 'short', code } });
   assert.equal(short.status, 400);
-  const activated = await call('POST', '/auth/activate', { body: { inviteToken, password: PASSWORD, code } });
+  const activated = await call('POST', '/auth/activate', { body: { inviteToken, setupCode, password: PASSWORD, code } });
   assert.equal(activated.status, 204);
-  assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken } })).status, 401);
+  assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken, setupCode } })).status, 401);
 
   assert.equal((await call('POST', `/admin/users/${user.id}/invite`, { token })).body.code, 'ALREADY_ACTIVE');
 

@@ -8,7 +8,19 @@ export function Message({ result }) {
   const { t } = useTexts();
   if (result?.error) return <p role="alert" className="message danger">{errorText(t, result.error)}</p>;
   if (result?.warning) return <p role="alert" className="message danger">{t(result.warning)}</p>;
-  if (typeof result?.ok === 'string') return <p role="status" className="message">{t(result.ok)}</p>;
+  if (typeof result?.ok === 'string') {
+    return (
+      <div role="status" className="message">
+        <p>{t(result.ok)}</p>
+        {result.setupCode ? (
+          <>
+            <p>{t('SETUP_CODE')} <strong>{result.setupCode.replace(/(\d{4})(\d{4})/, '$1 $2')}</strong></p>
+            <p>{t('SETUP_CODE_HELP')}</p>
+          </>
+        ) : null}
+      </div>
+    );
+  }
   return null;
 }
 

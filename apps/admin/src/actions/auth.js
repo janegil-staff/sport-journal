@@ -42,11 +42,11 @@ export async function signOut(expired) {
   redirect(expired === true ? '/sign-in?expired=1' : '/sign-in');
 }
 
-export async function startActivation(inviteToken) {
+export async function startActivation(inviteToken, setupCode) {
   return attempt(async () => {
     const { name, email, secret, otpauthUrl } = await api('/auth/activate/start', {
       method: 'POST',
-      body: { inviteToken: String(inviteToken) },
+      body: { inviteToken: String(inviteToken), setupCode: String(setupCode) },
     });
     return { name, email, secret, otpauthUrl, qr: await QRCode.toDataURL(otpauthUrl, { width: 220, margin: 2 }) };
   });
@@ -58,6 +58,7 @@ export async function activate(previous, form) {
       method: 'POST',
       body: {
         inviteToken: field(form, 'inviteToken'),
+        setupCode: field(form, 'setupCode'),
         password: field(form, 'password'),
         code: field(form, 'code').replace(/\s/g, ''),
       },

@@ -16,7 +16,7 @@ async function change(action) {
 
 export async function addDoctor(previous, form) {
   return change(async () => {
-    const { inviteSent } = await api('/admin/users', {
+    const { inviteSent, setupCode } = await api('/admin/users', {
       method: 'POST',
       body: {
         name: field(form, 'name'),
@@ -25,21 +25,21 @@ export async function addDoctor(previous, form) {
       },
     });
     if (inviteSent === null) return { ok: 'DOCTOR_CREATED_EXISTING' };
-    return inviteSent ? { ok: 'DOCTOR_CREATED' } : { warning: 'DOCTOR_CREATED_NO_MAIL' };
+    return inviteSent ? { ok: 'DOCTOR_CREATED', setupCode } : { warning: 'DOCTOR_CREATED_NO_MAIL' };
   });
 }
 
 export async function resendInvite(id) {
   return change(async () => {
-    const { inviteSent } = await api(`/admin/users/${segment(id)}/invite`, { method: 'POST' });
-    return inviteSent ? { ok: 'DOCTOR_INVITE_SENT' } : { warning: 'DOCTOR_INVITE_FAILED' };
+    const { inviteSent, setupCode } = await api(`/admin/users/${segment(id)}/invite`, { method: 'POST' });
+    return inviteSent ? { ok: 'DOCTOR_INVITE_SENT', setupCode } : { warning: 'DOCTOR_INVITE_FAILED' };
   });
 }
 
 export async function resetDoctor(id) {
   return change(async () => {
-    const { inviteSent } = await api(`/admin/users/${segment(id)}/reset`, { method: 'POST' });
-    return inviteSent ? { ok: 'RESET_DONE' } : { warning: 'RESET_NO_MAIL' };
+    const { inviteSent, setupCode } = await api(`/admin/users/${segment(id)}/reset`, { method: 'POST' });
+    return inviteSent ? { ok: 'RESET_DONE', setupCode } : { warning: 'RESET_NO_MAIL' };
   });
 }
 

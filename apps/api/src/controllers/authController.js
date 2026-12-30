@@ -11,6 +11,7 @@ import { Session } from '../models/Session.js';
 import { User } from '../models/User.js';
 import { currentAccesses } from '../services/access.js';
 import { writeLog } from '../services/audit.js';
+import { findInvited } from '../services/invite.js';
 
 async function presentUser(user) {
   const accesses = user.role === 'doctor' ? await currentAccesses(user._id) : [];
@@ -122,19 +123,10 @@ export async function logout(req, res) {
   res.status(204).end();
 }
 
-function findInvited(inviteToken) {
-  return User.findOne({
-    inviteHash: hashToken(inviteToken),
-    inviteExpiresAt: { $gt: new Date() },
-    active: false,
-  }).select('+totpSecret');
-}
-
 // POST /auth/activate/start  Gives the new user a secret for the authenticator app
 export async function startActivation(req, res) {
-  const body = v.parse(z.object({ inviteToken: v.token }), req.body);
-  const user = await findInvited(body.inviteToken);
-  if (!user) throw new HttpError(401, 'INVALID_INVITE');
+  const body = v.parse(z.object({ inviteToken: v.token, setupCode: v.setupCode }), req.body);
+  const user = await findInvited(body.inviteToken, body.setupCode);
 
   const secret = createSecret();
   user.totpSecret = encrypt(secret);
@@ -148,14 +140,15 @@ export async function activate(req, res) {
   const body = v.parse(
     z.object({
       inviteToken: v.token,
+      setupCode: v.setupCode,
       password: z.string().min(MIN_PASSWORD).max(200),
       code: v.code,
       signIn: z.boolean().default(false),
     }),
     req.body
   );
-  const user = await findInvited(body.inviteToken);
-  if (!user?.totpSecret) throw new HttpError(401, 'INVALID_INVITE');
+  const user = await findInvited(body.inviteToken, body.setupCode);
+  if (!user.totpSecret) throw new HttpError(401, 'INVALID_INVITE');
   if (isEasyToGuess(body.password, user)) throw new HttpError(400, 'WEAK_PASSWORD');
 
   const step = matchCode(decrypt(user.totpSecret), body.code);
@@ -167,7 +160,7 @@ export async function activate(req, res) {
     { _id: user._id, active: false, inviteHash: hashToken(body.inviteToken) },
     {
       $set: { passwordHash, active: true, lastTotpStep: step },
-      $unset: { inviteHash: 1, inviteExpiresAt: 1 },
+      $unset: { inviteHash: 1, inviteExpiresAt: 1, setupCodeHash: 1, setupAttempts: 1 },
     }
   );
   if (result.modifiedCount !== 1) throw new HttpError(401, 'INVALID_INVITE');

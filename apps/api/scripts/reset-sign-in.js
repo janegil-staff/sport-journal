@@ -14,8 +14,11 @@ await connect(config.mongoUri);
 const user = await User.findOne({ email });
 if (!user) console.log('There is no user with that email.');
 else {
-  const sent = await resetSignIn(user);
-  if (sent === null) console.log("The account isn't active, so there is nothing to reset.");
-  else console.log(sent ? `Reset. A new link is sent to ${email}` : 'Reset, but the email could not be sent.');
+  const result = await resetSignIn(user);
+  if (!result) console.log("The account isn't active, so there is nothing to reset.");
+  else {
+    console.log(result.inviteSent ? `Reset. A new link is sent to ${email}` : 'Reset, but the email could not be sent.');
+    console.log(`Setup code: ${result.setupCode}. Give it by phone or in person, never by email.`);
+  }
 }
 await disconnect();

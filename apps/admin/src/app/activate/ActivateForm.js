@@ -26,14 +26,15 @@ export function ActivateForm() {
   }, []);
 
   // Starts on a click, so email scanners that open links don't use the invitation
-  async function start() {
+  async function start(previous, form) {
     const inviteToken = window.location.hash.slice(1);
     setMissing(!inviteToken);
     if (!inviteToken) return null;
-    const result = await startActivation(inviteToken);
+    const setupCode = String(form.get('setupCode')).replace(/\s/g, '');
+    const result = await startActivation(inviteToken, setupCode);
     if (!result.error) {
       window.history.replaceState(null, '', '/activate');
-      setSetup({ ...result, inviteToken });
+      setSetup({ ...result, inviteToken, setupCode });
     }
     return result;
   }
@@ -74,6 +75,7 @@ export function ActivateForm() {
           <h2>{t('ACTIVATE_IN_BROWSER')}</h2>
           <ActionForm key="start" action={start} submit={t('ACTIVATE_START')}>
             <p>{t('ACTIVATE_INTRO')}</p>
+            <Field label={t('ACTIVATE_SETUP_CODE')} name="setupCode" inputMode="numeric" autoComplete="off" maxLength={12} />
             {missing ? <p role="alert" className="message danger">{t('ACTIVATE_MISSING')}</p> : null}
           </ActionForm>
         </section>
@@ -86,6 +88,7 @@ export function ActivateForm() {
       <h2>{t('ACTIVATE_WELCOME', { name: setup.name })}</h2>
       <ActionForm key="finish" action={finish} submit={t('ACTIVATE_FINISH')}>
         <input type="hidden" name="inviteToken" value={setup.inviteToken} />
+        <input type="hidden" name="setupCode" value={setup.setupCode} />
         <input type="text" name="username" value={setup.email} autoComplete="username" readOnly hidden />
         <Field
           label={t('ACTIVATE_PASSWORD')}
