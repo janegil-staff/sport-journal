@@ -26,7 +26,10 @@ export default async function AdminLayout({ children }) {
           </form>
         </div>
       </header>
-      <main className="wide">{children}</main>
+      <main className="wide">
+        {user.testServer ? <p className="message danger">{t('TEST_SERVER')}</p> : null}
+        {children}
+      </main>
     </>
   );
 }

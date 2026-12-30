@@ -1,0 +1,14 @@
+# .dockerignore
+**/node_modules
+**/.env
+**/.env.*
+**/.next
+**/.expo
+.git
+deploy
+apps/api/files
+apps/api/test
+apps/mobile/*
+!apps/mobile/package.json
+apps/admin/*
+!apps/admin/package.json

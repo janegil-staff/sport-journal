@@ -43,6 +43,7 @@
   "ERROR_NOT_CONFIGURED": "The app isn't connected to a server yet.",
   "ERROR_NOT_FOUND": "Couldn't find the patient, or you don't have access.",
   "ERROR_NO_ACCESS": "You have no active access to this.",
+  "ERROR_ONLY_TEST_NUMBERS": "This is a test version. Use a synthetic test number, or leave the field empty.",
   "ERROR_PATIENT_CHANGED": "Someone else changed the patient. Go back and open it again.",
   "ERROR_POSSIBLE_DUPLICATE": "There is already a patient with the same name and date of birth.",
   "ERROR_REASON_MISSING": "Write why the note is being corrected.",
@@ -177,5 +178,6 @@
   "SETTINGS_LANGUAGE": "Language",
   "SETTINGS_SECURITY": "Security",
   "SETTINGS_SECURITY_INFO": "You are signed out automatically after {minutes} minutes without activity, and when the app restarts.",
-  "SETTINGS_USER": "Signed in as"
+  "SETTINGS_USER": "Signed in as",
+  "TEST_SERVER": "TEST VERSION. Only use made-up patients."
 }

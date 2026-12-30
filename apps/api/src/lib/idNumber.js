@@ -17,7 +17,7 @@ export function completeIdNumber(nine) {
 }
 
 // Returns { day, month, year } with a two-digit year, or null if the number isn't valid
-export function readIdNumber(value, { allowSynthetic = process.env.NODE_ENV !== 'production' } = {}) {
+export function readIdNumber(value, { allowSynthetic = process.env.NODE_ENV !== 'production' || process.env.TEST_SERVER === '1' } = {}) {
   if (!/^\d{11}$/.test(value) || completeIdNumber(value.slice(0, 9)) !== value) return null;
 
   let day = Number(value.slice(0, 2));
@@ -31,6 +31,9 @@ export function readIdNumber(value, { allowSynthetic = process.env.NODE_ENV !== 
   if (day < 1 || day > 31 || month < 1 || month > 12) return null;
   return { day, month, year: Number(value.slice(4, 6)) };
 }
+
+// Test numbers have 65 or 80 added to the month, so they never belong to a real person
+export const isSynthetic = (value) => Number(value.slice(2, 4)) > 65;
 
 export function matchesBirthDate(idNumber, birthDate) {
   const [year, month, day] = birthDate.split('-').map(Number);

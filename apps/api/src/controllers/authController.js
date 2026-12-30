@@ -17,6 +17,7 @@ async function presentUser(user) {
     id: String(user._id),
     name: user.name,
     role: user.role,
+    testServer: config.testServer,
     access: accesses[0] ?? null,
     accesses,
   };

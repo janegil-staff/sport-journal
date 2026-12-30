@@ -1,8 +1,9 @@
 // apps/api/src/controllers/patientController.js
 import { z } from 'zod';
+import { config } from '../config.js';
 import { todayInOslo } from '../lib/dates.js';
 import { HttpError } from '../lib/errors.js';
-import { matchesBirthDate, readIdNumber } from '../lib/idNumber.js';
+import { isSynthetic, matchesBirthDate, readIdNumber } from '../lib/idNumber.js';
 import * as v from '../lib/validate.js';
 import { Patient } from '../models/Patient.js';
 import { writeLog } from '../services/audit.js';
@@ -51,6 +52,7 @@ function checkPerson({ birthDate, idNumber }) {
   if (!idNumber) return;
   const parsed = readIdNumber(idNumber);
   if (!parsed) throw new HttpError(400, 'INVALID_ID_NUMBER');
+  if (config.testServer && !isSynthetic(idNumber)) throw new HttpError(400, 'ONLY_TEST_NUMBERS');
   if (!matchesBirthDate(parsed, birthDate)) throw new HttpError(400, 'ID_BIRTHDATE_MISMATCH');
 }
 

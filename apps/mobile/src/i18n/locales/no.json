@@ -43,6 +43,7 @@
   "ERROR_NOT_CONFIGURED": "Appen er ikke koblet til en server ennå.",
   "ERROR_NOT_FOUND": "Fant ikke pasienten, eller du har ikke tilgang.",
   "ERROR_NO_ACCESS": "Du har ingen aktiv tilgang til dette.",
+  "ERROR_ONLY_TEST_NUMBERS": "Dette er en testversjon. Bruk et syntetisk testnummer, eller la feltet stå tomt.",
   "ERROR_PATIENT_CHANGED": "Noen andre har endret pasienten. Gå tilbake og åpne den på nytt.",
   "ERROR_POSSIBLE_DUPLICATE": "Det finnes allerede en pasient med samme navn og fødselsdato.",
   "ERROR_REASON_MISSING": "Skriv hvorfor notatet rettes.",
@@ -177,5 +178,6 @@
   "SETTINGS_LANGUAGE": "Språk",
   "SETTINGS_SECURITY": "Sikkerhet",
   "SETTINGS_SECURITY_INFO": "Du logges ut automatisk etter {minutes} minutter uten aktivitet, og når appen startes på nytt.",
-  "SETTINGS_USER": "Innlogget som"
+  "SETTINGS_USER": "Innlogget som",
+  "TEST_SERVER": "TESTVERSJON. Bruk bare oppdiktede pasienter."
 }

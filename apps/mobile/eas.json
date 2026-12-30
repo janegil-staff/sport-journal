@@ -1,0 +1,17 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "test": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://FILL-IN.ondigitalocean.app"
+      }
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  }
+}

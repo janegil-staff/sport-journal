@@ -15,6 +15,8 @@ function required(name) {
 
 const MINUTE = 60 * 1000;
 const production = process.env.NODE_ENV === 'production';
+// An online server for trying the system. Only takes made-up patients.
+const testServer = process.env.TEST_SERVER === '1';
 
 const encryptionKey = key('ENCRYPTION_KEY');
 
@@ -29,6 +31,9 @@ function spaces() {
 }
 
 export const config = {
+  testServer,
+  // The header where the hosting provider puts the visitor's address, for example do-connecting-ip
+  clientIpHeader: process.env.CLIENT_IP_HEADER || '',
   spaces: spaces(),
   filesFolder: process.env.FILES_FOLDER || fileURLToPath(new URL('../files', import.meta.url)), // Development only
   maxFileBytes: 15 * 1024 * 1024,
@@ -47,8 +52,8 @@ export const config = {
   // Shared with the web admin's server, see middleware/rateLimit.js
   internalKey: production ? required('INTERNAL_KEY') : process.env.INTERNAL_KEY || '',
   // Without a Resend key, development prints emails in the terminal
-  resendApiKey: production ? required('RESEND_API_KEY') : process.env.RESEND_API_KEY || '',
-  mailFrom: production ? required('MAIL_FROM') : process.env.MAIL_FROM || 'SportJournal <test@example.com>',
+  resendApiKey: production && !testServer ? required('RESEND_API_KEY') : process.env.RESEND_API_KEY || '',
+  mailFrom: production && !testServer ? required('MAIL_FROM') : process.env.MAIL_FROM || 'SportJournal <test@example.com>',
   authRateLimit: Number(process.env.AUTH_RATE_LIMIT ?? 50), // per IP address per 15 minutes
 
   challengeMs: 5 * MINUTE,

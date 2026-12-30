@@ -1,5 +1,6 @@
 // apps/api/scripts/seed.js
 // Creates the fictional demo users. Run again to reset them.
+import { randomBytes } from 'node:crypto';
 import { config } from '../src/config.js';
 import { connect, disconnect } from '../src/db.js';
 import { encrypt, hashPassword } from '../src/lib/crypto.js';
@@ -18,7 +19,7 @@ import { buildNote, encryptJson } from '../src/services/journal.js';
 import { idNumberFields, nameKey } from '../src/services/patients.js';
 import { storage } from '../src/services/storage.js';
 
-if (process.env.NODE_ENV === 'production') throw new Error('Never seed production');
+if (process.env.NODE_ENV === 'production' && !config.testServer) throw new Error('Never seed production');
 
 await connect(config.mongoUri);
 
@@ -37,7 +38,9 @@ await User.deleteMany({ email: { $in: emails } });
 
 const name = 'Norges Volleyballforbund';
 const federation = (await Federation.findOne({ name })) ?? (await Federation.create({ name }));
-const passwordHash = await hashPassword('demo1234');
+// Online, the password must not be one that is written down in the code
+const password = config.testServer ? randomBytes(9).toString('base64url') : 'demo1234';
+const passwordHash = await hashPassword(password);
 const secrets = { lege: createSecret(), admin: createSecret() };
 
 const admin = await User.create({
@@ -114,12 +117,11 @@ for (const { digits, team, ...person } of people) {
 }
 
 console.log(`
-Demo users ready, password demo1234
+Demo users ready, password ${password}
 
   lege@demo.no    authenticator key ${secrets.lege}
   admin@demo.no   authenticator key ${secrets.admin}
 
-Add the keys to an authenticator app, or get a code with:
-  npm run code lege@demo.no
+${config.testServer ? 'Add the keys to an authenticator app.' : 'Add the keys to an authenticator app, or get a code with:\n  npm run code lege@demo.no'}
 `);
 await disconnect();

@@ -128,5 +128,6 @@
   "STATUS_NO_ACCESS": "Ingen tilgang",
   "STATUS_REVOKED": "Avsluttet",
   "STATUS_TITLE": "Status",
-  "STATUS_UPCOMING": "Kommende"
+  "STATUS_UPCOMING": "Kommende",
+  "TEST_SERVER": "TESTVERSJON. Bruk bare oppdiktede pasienter."
 }

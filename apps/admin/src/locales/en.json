@@ -128,5 +128,6 @@
   "STATUS_NO_ACCESS": "No access",
   "STATUS_REVOKED": "Ended",
   "STATUS_TITLE": "Status",
-  "STATUS_UPCOMING": "Upcoming"
+  "STATUS_UPCOMING": "Upcoming",
+  "TEST_SERVER": "TEST VERSION. Only use made-up patients."
 }

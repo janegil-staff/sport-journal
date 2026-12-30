@@ -20,7 +20,7 @@ const phoneProps = { keyboardType: 'phone-pad', autoComplete: 'off' };
 const emailProps = { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'off' };
 
 // Errors that are shown at a field instead of at the bottom of the page
-const idNumberErrors = ['INVALID_ID_NUMBER', 'ID_BIRTHDATE_MISMATCH'];
+const idNumberErrors = ['INVALID_ID_NUMBER', 'ID_BIRTHDATE_MISMATCH', 'ONLY_TEST_NUMBERS'];
 const fieldErrors = [...idNumberErrors, 'INVALID_BIRTHDATE'];
 
 // onSave gets the values and must throw the API error if it fails

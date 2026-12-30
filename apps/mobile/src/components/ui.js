@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSession } from '../context/session';
+import { useLanguage } from '../i18n';
 import { colors, maxWidth, radius, space } from '../theme';
 
 // Lets a field scroll the page to itself
@@ -10,6 +11,8 @@ const ScrollContext = createContext(() => {});
 export function Screen({ children, centered = false }) {
   const scroll = useRef(null);
   const column = useRef(null);
+  const { session } = useSession();
+  const { t } = useLanguage();
   const scrollTo = useMemo(
     () => (node) =>
       node?.measureLayout(
@@ -29,6 +32,7 @@ export function Screen({ children, centered = false }) {
       automaticallyAdjustKeyboardInsets
     >
       <View ref={column} style={styles.column}>
+        {session?.user.testServer ? <Notice tone="danger">{t('TEST_SERVER')}</Notice> : null}
         <ScrollContext value={scrollTo}>{children}</ScrollContext>
       </View>
     </ScrollView>

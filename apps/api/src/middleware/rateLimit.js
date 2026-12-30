@@ -12,7 +12,9 @@ function clientAddress(req) {
   const key = req.get('x-internal-key');
   const address = req.get('x-client-ip');
   const trusted = config.internalKey && key && timingSafeEqual(digest(key), digest(config.internalKey));
-  return trusted && isIP(address ?? '') ? address : req.ip;
+  if (trusted && isIP(address ?? '')) return address;
+  const fromHost = config.clientIpHeader && req.get(config.clientIpHeader);
+  return isIP(fromHost || '') ? fromHost : req.ip;
 }
 
 export const authLimiter = rateLimit({
