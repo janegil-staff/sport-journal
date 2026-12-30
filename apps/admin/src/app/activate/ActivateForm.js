@@ -63,7 +63,7 @@ export function ActivateForm() {
           label={t('ACTIVATE_PASSWORD')}
           name="password"
           type="password"
-          minLength={12}
+          minLength={8}
           maxLength={200}
           autoComplete="new-password"
         />

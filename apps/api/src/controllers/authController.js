@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { createToken, decrypt, encrypt, hashPassword, hashToken, verifyPassword } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
+import { isEasyToGuess, MIN_PASSWORD } from '../lib/passwords.js';
 import { createSecret, matchCode, otpauthUrl } from '../lib/totp.js';
 import * as v from '../lib/validate.js';
 import { Challenge } from '../models/Challenge.js';
@@ -141,11 +142,12 @@ export async function startActivation(req, res) {
 // POST /auth/activate  Sets the password and confirms the authenticator app
 export async function activate(req, res) {
   const body = v.parse(
-    z.object({ inviteToken: v.token, password: z.string().min(12).max(200), code: v.code }),
+    z.object({ inviteToken: v.token, password: z.string().min(MIN_PASSWORD).max(200), code: v.code }),
     req.body
   );
   const user = await findInvited(body.inviteToken);
   if (!user?.totpSecret) throw new HttpError(401, 'INVALID_INVITE');
+  if (isEasyToGuess(body.password, user)) throw new HttpError(400, 'WEAK_PASSWORD');
 
   const step = matchCode(decrypt(user.totpSecret), body.code);
   if (step === null) throw new HttpError(401, 'INVALID_CODE');
