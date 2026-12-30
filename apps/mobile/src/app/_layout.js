@@ -12,6 +12,9 @@ function Navigation() {
   return (
     <Stack
       screenOptions={{
+        // iOS 26 makes headers see-through by default, with the content underneath
+        headerTransparent: false,
+        headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.text },
         headerBackTitle: t('AUTH_BACK'),

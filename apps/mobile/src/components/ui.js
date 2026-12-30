@@ -8,6 +8,7 @@ export function Screen({ children, centered = false }) {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[styles.content, centered && styles.centered]}
+      contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
