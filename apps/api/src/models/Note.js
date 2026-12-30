@@ -24,6 +24,10 @@ const schema = new mongoose.Schema(
     signedAt: { type: Date, required: true },
     content: text, // Encrypted
     reason: String, // Encrypted. Why it was corrected
+    files: {
+      type: [{ _id: false, file: { type: ObjectId, ref: 'File' }, sha256: String }],
+      default: undefined,
+    },
     seal: text, // Keyed hash of everything above
   },
   { versionKey: false }

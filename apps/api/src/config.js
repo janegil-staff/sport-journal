@@ -1,5 +1,6 @@
 // apps/api/src/config.js
 import { hkdfSync } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 function key(name) {
   const value = Buffer.from(process.env[name] ?? '', 'base64');
@@ -17,7 +18,20 @@ const production = process.env.NODE_ENV === 'production';
 
 const encryptionKey = key('ENCRYPTION_KEY');
 
+function spaces() {
+  if (!production && !process.env.SPACES_ENDPOINT) return null;
+  return {
+    endpoint: required('SPACES_ENDPOINT').replace(/\/$/, ''),
+    bucket: required('SPACES_BUCKET'),
+    key: required('SPACES_KEY'),
+    secret: required('SPACES_SECRET'),
+  };
+}
+
 export const config = {
+  spaces: spaces(),
+  filesFolder: process.env.FILES_FOLDER || fileURLToPath(new URL('../files', import.meta.url)), // Development only
+  maxFileBytes: 15 * 1024 * 1024,
   // For finding a fødselsnummer without storing it readable
   idNumberKey: Buffer.from(hkdfSync('sha256', encryptionKey, '', 'patient-id-number', 32)),
   port: Number(process.env.PORT ?? 4000),

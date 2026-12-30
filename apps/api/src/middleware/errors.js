@@ -8,6 +8,7 @@ export function notFound() {
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(error, req, res, next) {
   if (error instanceof HttpError) return res.status(error.status).json({ ...error.data, code: error.code });
+  if (error.type === 'entity.too.large') return res.status(413).json({ code: 'FILE_TOO_LARGE' });
   if (error.status >= 400 && error.status < 500) return res.status(error.status).json({ code: 'INVALID_INPUT' });
 
   // Never log messages or request data here: they can contain health information

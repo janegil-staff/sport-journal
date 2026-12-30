@@ -3,11 +3,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { Confirm } from '../../components/Confirm';
+import { DraftFiles } from '../../components/DraftFiles';
 import { Loading } from '../../components/Loading';
 import { NoteFields } from '../../components/NoteFields';
 import { Button, Notice, Screen } from '../../components/ui';
 import { useDraft } from '../../components/useDraft';
-import { useApi } from '../../context/session';
+import { useApi, useSession } from '../../context/session';
 import { useLanguage } from '../../i18n';
 import { errorText } from '../../lib/errorText';
 import { timeText } from '../../lib/note';
@@ -15,7 +16,9 @@ import { colors } from '../../theme';
 
 function Editor({ patientId, saved }) {
   const { t } = useLanguage();
-  const { values, change, status, save, sign, remove } = useDraft({ patientId, saved });
+  const { values, change, status, draftId, ensure, save, sign, remove } = useDraft({ patientId, saved });
+  const { session } = useSession();
+  const canAttach = session?.user.accesses.some(({ status: s, rights }) => s === 'ACTIVE' && rights.includes('ATTACH'));
   const [error, setError] = useState(null);
   const [working, setWorking] = useState(false);
 
@@ -52,6 +55,20 @@ function Editor({ patientId, saved }) {
         {statusText}
       </Text>
       <NoteFields values={values} onChange={change} />
+      {draftId ? <DraftFiles draftId={draftId} /> : null}
+      {canAttach ? (
+        <Button
+          title={t('FILE_ADD')}
+          variant="secondary"
+          disabled={working}
+          onPress={() =>
+            run(async () => {
+              const id = await ensure();
+              router.push({ pathname: '/journal/attach', params: { patientId, draftId: id } });
+            })
+          }
+        />
+      ) : null}
       {failed ? <Notice tone="danger">{t('NOTE_NOT_SAVED')}</Notice> : null}
       {shownError ? <Notice tone="danger">{errorText(t, shownError)}</Notice> : null}
       <Confirm

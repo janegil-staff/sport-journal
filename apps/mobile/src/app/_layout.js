@@ -27,6 +27,8 @@ function Navigation() {
         <Stack.Screen name="patients/new" options={{ title: t('PATIENT_NEW') }} />
         <Stack.Screen name="patients/[id]" options={{ title: t('PATIENT_TITLE') }} />
         <Stack.Screen name="patients/edit/[id]" options={{ title: t('PATIENT_EDIT') }} />
+        <Stack.Screen name="journal/attach" options={{ title: t('FILE_ADD') }} />
+        <Stack.Screen name="journal/file/[id]" options={{ title: t('FILE_TITLE') }} />
         <Stack.Screen name="journal/item" options={{ title: t('NAV_JOURNAL') }} />
         <Stack.Screen name="journal/write" options={{ title: t('NOTE_NEW') }} />
         <Stack.Screen name="journal/[id]" options={{ title: t('NOTE_TITLE') }} />

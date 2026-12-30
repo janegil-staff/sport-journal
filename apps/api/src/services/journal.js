@@ -27,12 +27,14 @@ function sealOf(note, content, reason) {
     note.signedAt.toISOString(),
     FIELDS.map((field) => content[field]),
     reason ?? null,
+    // Only when there are files, so notes signed before files existed stay valid
+    ...(note.files?.length ? [note.files.map(({ file, sha256 }) => [String(file), sha256])] : []),
   ]);
   return createHmac('sha256', config.noteKey).update(text).digest('hex');
 }
 
 // Makes a signed note, ready to save. The access must have its federation loaded.
-export function buildNote({ id, patient, access, author, consultationAt, content, corrects, reason }) {
+export function buildNote({ id, patient, access, author, consultationAt, content, corrects, reason, files }) {
   const _id = id ?? new mongoose.Types.ObjectId();
   const note = new Note({
     _id,
@@ -50,6 +52,7 @@ export function buildNote({ id, patient, access, author, consultationAt, content
     signedAt: new Date(),
     content: encryptJson(content),
     reason: reason ? encrypt(reason) : undefined,
+    files: files?.length ? files : undefined,
   });
   note.seal = sealOf(note, content, reason);
   return note;
@@ -67,7 +70,10 @@ export function openNote(note) {
   }
 }
 
-export function presentNote(note) {
+// files: the File documents that belong to the note
+export function presentNote(note, files = []) {
+  const { intact, ...opened } = openNote(note);
+  const attached = (note.files ?? []).map(({ file, sha256 }) => files.find((f) => f._id.equals(file) && f.sha256 === sha256));
   return {
     id: String(note._id),
     patientId: String(note.patient),
@@ -79,7 +85,9 @@ export function presentNote(note) {
     event: note.event,
     consultationAt: note.consultationAt,
     signedAt: note.signedAt,
-    ...openNote(note),
+    ...opened,
+    files: attached.filter(Boolean).map(presentFile),
+    intact: intact && attached.every(Boolean),
   };
 }
 
@@ -108,6 +116,17 @@ export function presentDraft(draft) {
     consultationAt: draft.consultationAt,
     updatedAt: draft.updatedAt,
     content: decryptJson(draft.content),
+  };
+}
+
+export function presentFile(file) {
+  return {
+    id: String(file._id),
+    kind: file.kind,
+    pages: file.pages,
+    ...decryptJson(file.info),
+    addedAt: file.addedAt,
+    addedByName: file.addedByName,
   };
 }
 

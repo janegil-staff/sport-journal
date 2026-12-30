@@ -2,6 +2,9 @@
 // Starts the API against a separate test database
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export async function startApi(database) {
   const uri = new URL(process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017');
@@ -9,6 +12,7 @@ export async function startApi(database) {
   process.env.MONGODB_URI = uri.href;
   process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.AUDIT_KEY = randomBytes(32).toString('base64');
+  process.env.FILES_FOLDER = await mkdtemp(join(tmpdir(), 'sportjournal-test-'));
   assert.match(uri.pathname, /_test$/);
 
   const { default: mongoose } = await import('mongoose');
@@ -53,6 +57,7 @@ export async function startApi(database) {
       server.close();
       await mongoose.connection.dropDatabase();
       await disconnect();
+      await rm(process.env.FILES_FOLDER, { recursive: true, force: true });
     },
   };
 }

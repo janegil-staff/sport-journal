@@ -3,15 +3,18 @@ import { z } from 'zod';
 import { HttpError } from '../lib/errors.js';
 import * as v from '../lib/validate.js';
 import { Draft } from '../models/Draft.js';
+import { File } from '../models/File.js';
 import { Item } from '../models/Item.js';
 import { Note } from '../models/Note.js';
 import { writeLog } from '../services/audit.js';
+import { storage } from '../services/storage.js';
 import {
   buildNote,
   decryptJson,
   encryptJson,
   FIELDS,
   presentDraft,
+  presentFile,
   presentItem,
   presentListedNote,
   presentNote,
@@ -75,10 +78,12 @@ async function findNote(req) {
 export async function show(req, res) {
   const found = await findPatient(idFrom(req), req.accesses);
   const { patient, access } = found;
-  const [allNotes, drafts, items] = await Promise.all([
+  const [allNotes, drafts, items, files] = await Promise.all([
     Note.find({ patient: patient._id }).sort({ version: -1 }),
     Draft.find({ patient: patient._id, author: req.user._id }).sort({ updatedAt: -1 }),
     Item.find({ patient: patient._id }).sort({ addedAt: 1 }),
+    // Files in a note are shown with the note, and files in a draft only to its author
+    File.find({ patient: patient._id, note: null, draft: null }).sort({ addedAt: -1 }),
   ]);
 
   // Only the newest version of each note
@@ -86,13 +91,19 @@ export async function show(req, res) {
   for (const note of allNotes) if (!newest.has(String(note.root))) newest.set(String(note.root), note);
   const notes = [...newest.values()].sort((a, b) => b.consultationAt - a.consultationAt);
 
-  await log(req, 'JOURNAL_OPENED', found, { notes: notes.map(({ _id }) => _id), items: items.map(({ _id }) => _id) });
+  await log(req, 'JOURNAL_OPENED', found, {
+    notes: notes.map(({ _id }) => _id),
+    items: items.map(({ _id }) => _id),
+    files: files.map(({ _id }) => _id),
+  });
   res.json({
     cave: items.filter(({ type }) => type === 'CAVE').map(presentItem),
     medications: items.filter(({ type }) => type === 'MEDICATION').map(presentItem),
     notes: notes.map(presentListedNote),
     drafts: drafts.map(({ _id, updatedAt }) => ({ id: String(_id), updatedAt })),
+    files: files.map(presentFile),
     canWrite: access.rights.includes('WRITE'),
+    canAttach: access.rights.includes('ATTACH'),
   });
 }
 
@@ -173,7 +184,10 @@ export async function saveDraft(req, res) {
 // DELETE /journal/drafts/:id
 export async function deleteDraft(req, res) {
   const { draft, ...found } = await findOwnDraft(req);
-  await log(req, 'DRAFT_DELETED', found, { draft: draft._id });
+  const files = await File.find({ draft: draft._id });
+  await log(req, 'DRAFT_DELETED', found, { draft: draft._id, files: files.map(({ _id }) => _id) });
+  await File.deleteMany({ draft: draft._id });
+  await Promise.all(files.map((file) => storage.remove(file.path)));
   await draft.deleteOne();
   res.status(204).end();
 }
@@ -185,6 +199,7 @@ export async function signDraft(req, res) {
   if (draft.__v !== body.version) throw new HttpError(409, 'DRAFT_CHANGED');
 
   await access.populate('federation', 'name');
+  const files = await File.find({ draft: draft._id }).sort({ addedAt: 1 });
   // The note takes over the draft's id, so pressing twice can't make two notes
   const note = buildNote({
     id: draft._id,
@@ -193,6 +208,7 @@ export async function signDraft(req, res) {
     author: req.user,
     consultationAt: draft.consultationAt,
     content: readyToSign(decryptJson(draft.content), draft.consultationAt),
+    files: files.map(({ _id, sha256 }) => ({ file: _id, sha256 })),
   });
   await log(req, 'NOTE_SIGNED', { patient, access }, { note: note._id, seal: note.seal });
   try {
@@ -200,6 +216,9 @@ export async function signDraft(req, res) {
   } catch (error) {
     if (error.code !== 11000) throw error;
   }
+  await File.updateMany({ _id: { $in: files.map(({ _id }) => _id) } }, { $set: { note: note._id }, $unset: { draft: 1 } });
+  // Added while signing: not part of the note, so it goes to the journal instead
+  await File.updateMany({ draft: draft._id }, { $unset: { draft: 1 } });
   await Draft.deleteOne({ _id: draft._id });
   res.status(201).json({ note: { id: String(note._id) } });
 }
@@ -209,10 +228,11 @@ export async function showNote(req, res) {
   const { note, ...found } = await findNote(req);
   const versions = await Note.find({ root: note.root }).sort({ version: -1 });
   const [newest, ...earlier] = versions;
-  await log(req, 'NOTE_OPENED', found, { notes: versions.map(({ _id }) => _id) });
+  const files = await File.find({ note: note.root });
+  await log(req, 'NOTE_OPENED', found, { notes: versions.map(({ _id }) => _id), files: files.map(({ _id }) => _id) });
   res.json({
-    note: presentNote(newest),
-    earlier: earlier.map(presentNote),
+    note: presentNote(newest, files),
+    earlier: earlier.map((version) => presentNote(version, files)),
     canCorrect: newest.author.equals(req.user._id) && found.access.rights.includes('SIGN'),
   });
 }
@@ -233,6 +253,7 @@ export async function correctNote(req, res) {
     consultationAt: new Date(body.consultationAt),
     content: readyToSign(body.content, body.consultationAt),
     corrects: note,
+    files: note.files,
     reason: body.reason,
   });
   await log(req, 'NOTE_CORRECTED', { patient, access }, { note: corrected._id, corrects: note._id, seal: corrected.seal });

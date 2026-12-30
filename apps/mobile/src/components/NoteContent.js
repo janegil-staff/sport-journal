@@ -1,5 +1,6 @@
 // apps/mobile/src/components/NoteContent.js
 import { useLanguage } from '../i18n';
+import { FileRow } from './FileRow';
 import { Card, Notice, Row } from './ui';
 
 export function NoteContent({ note, title }) {
@@ -21,6 +22,9 @@ export function NoteContent({ note, title }) {
       {title ? <Row label={t('NOTE_DATE')} value={formatDateTime(note.consultationAt)} /> : null}
       {rows.map(([label, value]) => (
         <Row key={label} label={t(label)} value={value} />
+      ))}
+      {note.files.map((file) => (
+        <FileRow key={file.id} file={file} />
       ))}
       <Notice>
         {t('NOTE_SIGNED_BY', { name: note.authorName, hpr: note.authorHpr, date: formatDateTime(note.signedAt) })}

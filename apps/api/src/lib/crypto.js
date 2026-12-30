@@ -32,6 +32,22 @@ export async function verifyPassword(password, stored) {
 export const createToken = () => randomBytes(32).toString('base64url');
 export const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
+// For files. The id is tied to the content, so two files can't be swapped in storage.
+export function encryptBytes(bytes, id) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', config.encryptionKey, iv);
+  cipher.setAAD(Buffer.from(String(id)));
+  const data = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]);
+}
+
+export function decryptBytes(bytes, id) {
+  const decipher = createDecipheriv('aes-256-gcm', config.encryptionKey, bytes.subarray(0, 12), { authTagLength: 16 });
+  decipher.setAAD(Buffer.from(String(id)));
+  decipher.setAuthTag(bytes.subarray(12, 28));
+  return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
+}
+
 export function encrypt(text) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', config.encryptionKey, iv);

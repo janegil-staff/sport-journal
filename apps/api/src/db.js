@@ -5,6 +5,7 @@ import './models/AuditLog.js';
 import './models/Challenge.js';
 import './models/Draft.js';
 import './models/Federation.js';
+import './models/File.js';
 import './models/Item.js';
 import './models/Note.js';
 import './models/Patient.js';

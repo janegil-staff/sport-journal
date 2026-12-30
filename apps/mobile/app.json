@@ -27,7 +27,24 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SportJournal bruker kameraet til bilder i pasientjournalen. / SportJournal uses the camera for photos in the patient journal.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "SportJournal bruker kameraet til bilder i pasientjournalen. / SportJournal uses the camera for photos in the patient journal.",
+          "photosPermission": "SportJournal bruker bildet du velger i pasientjournalen. / SportJournal uses the photo you choose in the patient journal.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

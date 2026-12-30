@@ -17,6 +17,7 @@ export function useDraft({ patientId, saved }) {
   });
   const [status, setStatus] = useState({ state: saved ? 'saved' : 'new', at: saved?.updatedAt });
 
+  const [draftId, setDraftId] = useState(saved?.id ?? null);
   const latest = useRef(values);
   const draft = useRef(saved);
   const changed = useRef(false);
@@ -44,6 +45,7 @@ export function useDraft({ patientId, saved }) {
             })
           : await api(`/journal/patients/${patientId}/drafts`, { method: 'POST', body });
         draft.current = result.draft;
+        setDraftId(result.draft.id);
         setStatus({ state: 'saved', at: result.draft.updatedAt });
       } catch (error) {
         changed.current = true;
@@ -77,6 +79,13 @@ export function useDraft({ patientId, saved }) {
     };
   }, [flush]);
 
+  // A photo needs a draft to belong to, also when nothing is written yet
+  async function ensure() {
+    if (!draft.current) changed.current = true;
+    await flush();
+    return draft.current.id;
+  }
+
   async function sign() {
     if (!parseDateTime(values.day, values.time)) throw Object.assign(new Error(), { code: 'INVALID_CONSULTATION' });
     await flush();
@@ -94,5 +103,5 @@ export function useDraft({ patientId, saved }) {
     closed.current = true;
   }
 
-  return { values, change, status, save: flush, sign, remove };
+  return { values, change, status, draftId, ensure, save: flush, sign, remove };
 }

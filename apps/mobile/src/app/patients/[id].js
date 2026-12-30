@@ -1,6 +1,7 @@
 // apps/mobile/src/app/patients/[id].js
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { FileRow } from '../../components/FileRow';
 import { ItemList } from '../../components/ItemList';
 import { Loading } from '../../components/Loading';
 import { NoteRow } from '../../components/NoteRow';
@@ -83,6 +84,22 @@ export default function Patient() {
           onPress={() => router.push({ pathname: '/journal/[id]', params: { id: note.id } })}
         />
       ))}
+
+      {journal.files.length || journal.canAttach ? (
+        <Text accessibilityRole="header" style={styles.heading}>
+          {t('FILE_LIST')}
+        </Text>
+      ) : null}
+      {journal.files.map((file) => (
+        <FileRow key={file.id} file={file} />
+      ))}
+      {journal.canAttach ? (
+        <Button
+          title={t('FILE_ADD')}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/journal/attach', params: { patientId: patient.id } })}
+        />
+      ) : null}
 
       <Details
         title={t('PATIENT_PERSON')}
