@@ -5,7 +5,7 @@ import { StyleSheet, Text } from 'react-native';
 import { Confirm } from '../../components/Confirm';
 import { DraftFiles } from '../../components/DraftFiles';
 import { Loading } from '../../components/Loading';
-import { NoteFields } from '../../components/NoteFields';
+import { noteFieldErrors, NoteFields } from '../../components/NoteFields';
 import { Button, Notice, Screen } from '../../components/ui';
 import { useDraft } from '../../components/useDraft';
 import { useApi, useSession } from '../../context/session';
@@ -54,7 +54,14 @@ function Editor({ patientId, saved }) {
       <Text accessibilityLiveRegion="polite" style={[styles.status, failed && { color: colors.danger }]}>
         {statusText}
       </Text>
-      <NoteFields values={values} onChange={change} />
+      <NoteFields
+        values={values}
+        error={error}
+        onChange={(next) => {
+          setError(null);
+          change(next);
+        }}
+      />
       {draftId ? <DraftFiles draftId={draftId} /> : null}
       {canAttach ? (
         <Button
@@ -70,7 +77,7 @@ function Editor({ patientId, saved }) {
         />
       ) : null}
       {failed ? <Notice tone="danger">{t('NOTE_NOT_SAVED')}</Notice> : null}
-      {shownError ? <Notice tone="danger">{errorText(t, shownError)}</Notice> : null}
+      {shownError && !noteFieldErrors.includes(shownError.code) ? <Notice tone="danger">{errorText(t, shownError)}</Notice> : null}
       <Confirm
         title={t('NOTE_SIGN')}
         question={t('NOTE_SIGN_CONFIRM')}

@@ -14,7 +14,7 @@ import { Status } from '@/components/Status';
 import { api, ApiError } from '@/lib/api';
 import { getTexts } from '@/lib/language';
 
-const RIGHTS = ['READ', 'WRITE', 'SIGN', 'ATTACH'];
+const RIGHTS = ['READ', 'WRITE', 'SIGN', 'ATTACH', 'EXPORT'];
 
 async function loadDoctor(id) {
   try {
@@ -82,7 +82,7 @@ export default async function DoctorPage({ params }) {
               <legend>{t('ACCESS_RIGHTS')}</legend>
               {RIGHTS.map((right) => (
                 <label key={right} className="check">
-                  <input type="checkbox" name="rights" value={right} defaultChecked />
+                  <input type="checkbox" name="rights" value={right} defaultChecked={right !== 'EXPORT'} />
                   <span>{t(`RIGHT_${right}`)}</span>
                 </label>
               ))}

@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
+import { exportRoutes } from './routes/export.js';
 import { fileRoutes } from './routes/files.js';
 import { journalRoutes } from './routes/journal.js';
 import { patientRoutes } from './routes/patients.js';
@@ -29,6 +30,7 @@ app.use('/auth', authRoutes);
 app.use('/admin', adminRoutes);
 app.use('/patients', patientRoutes);
 app.use('/journal', journalRoutes);
+app.use('/export', exportRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

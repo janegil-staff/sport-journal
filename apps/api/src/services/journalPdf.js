@@ -1,0 +1,229 @@
+// apps/api/src/services/journalPdf.js
+// Writes the full journal or the access log as a PDF, straight to the answer.
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import PDFDocument from 'pdfkit';
+import sharp from 'sharp';
+import { decryptBytes } from '../lib/crypto.js';
+import { renderPage } from './fileContent.js';
+import { decryptJson, presentItem, presentNote } from './journal.js';
+import { storage } from './storage.js';
+
+// Covers Norwegian and other European names, which the built-in PDF fonts don't
+const fonts = join(dirname(createRequire(import.meta.url).resolve('dejavu-fonts-ttf/package.json')), 'ttf');
+const MARGIN = 50;
+const DANGER = '#B3261E';
+const MUTED = '#546871';
+const TEXT = '#12262F';
+
+function startDocument(output, { title, patient, made, texts }) {
+  const { t, day } = texts;
+  const pdf = new PDFDocument({ size: 'A4', margin: MARGIN, autoFirstPage: false, info: { Title: title } });
+  pdf.registerFont('normal', join(fonts, 'DejaVuSans.ttf'));
+  pdf.registerFont('bold', join(fonts, 'DejaVuSans-Bold.ttf'));
+
+  let number = 0;
+  pdf.on('pageAdded', () => {
+    number += 1;
+    const { bottom } = pdf.page.margins;
+    pdf.page.margins.bottom = 0; // The footer is below the normal margin
+    pdf
+      .font('normal')
+      .fontSize(8)
+      .fillColor(MUTED)
+      .text(
+        `${t('CONFIDENTIAL')} · ${patient.name}, ${day(patient.birthDate)} · ${t('PAGE', { page: number })}`,
+        MARGIN,
+        pdf.page.height - 34,
+        { width: pdf.page.width - 2 * MARGIN, align: 'center', lineBreak: false }
+      );
+    pdf.page.margins.bottom = bottom;
+    pdf.fillColor(TEXT).fontSize(10);
+    pdf.x = MARGIN;
+    pdf.y = MARGIN;
+  });
+  pdf.pipe(output);
+  pdf.addPage();
+  pdf.font('bold').fontSize(20).text(title);
+  pdf.font('normal').fontSize(9).fillColor(MUTED).text(made).fillColor(TEXT).moveDown();
+  return pdf;
+}
+
+const width = (pdf) => pdf.page.width - 2 * MARGIN;
+const left = (pdf) => pdf.page.height - pdf.page.margins.bottom - pdf.y;
+
+function needSpace(pdf, height) {
+  if (left(pdf) < height) pdf.addPage();
+}
+
+function heading(pdf, text, size = 14) {
+  needSpace(pdf, 70);
+  pdf.moveDown(0.6).font('bold').fontSize(size).fillColor(TEXT).text(text, MARGIN).moveDown(0.3);
+}
+
+function row(pdf, label, value) {
+  if (!value) return;
+  needSpace(pdf, 34);
+  pdf.font('normal').fontSize(8.5).fillColor(MUTED).text(label, MARGIN);
+  pdf.fontSize(10).fillColor(TEXT).text(value).moveDown(0.35);
+}
+
+const small = (pdf, text, color = MUTED) =>
+  pdf.font('normal').fontSize(8.5).fillColor(color).text(text, MARGIN).fillColor(TEXT).moveDown(0.4);
+
+async function addFile(pdf, file, { t, time }) {
+  const { caption, name } = decryptJson(file.info);
+  // Documents start on their own page, so they are as large as possible
+  if (file.kind === 'PDF') pdf.addPage();
+  else needSpace(pdf, 370);
+  pdf.font('bold').fontSize(10).text(caption || name || t('FILES'), MARGIN);
+  small(pdf, t('FILE_BY', { date: time(file.addedAt), name: file.addedByName }));
+
+  let bytes;
+  try {
+    bytes = decryptBytes(await storage.load(file.path), file._id);
+  } catch {
+    small(pdf, t('FILE_MISSING'), DANGER);
+    return;
+  }
+  for (let page = 1; page <= file.pages; page += 1) {
+    try {
+      const { jpeg } = await renderPage(file.kind, bytes, page);
+      const { data, info } = await sharp(jpeg)
+        .resize(1600, 2300, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82 })
+        .toBuffer({ resolveWithObject: true });
+      if (page > 1 || left(pdf) < 320) pdf.addPage();
+      if (file.pages > 1) small(pdf, t('FILE_PAGE', { page, pages: file.pages }));
+      const space = Math.min(left(pdf) - 15, file.kind === 'PDF' ? Infinity : 420);
+      const scale = Math.min(width(pdf) / info.width, space / info.height);
+      const top = pdf.y;
+      pdf.image(data, MARGIN, top, { width: info.width * scale, height: info.height * scale });
+      // The library doesn't move past an image by itself
+      pdf.x = MARGIN;
+      pdf.y = top + info.height * scale + 12;
+    } catch {
+      small(pdf, t('FILE_MISSING'), DANGER);
+    }
+  }
+}
+
+function addNote(pdf, note, texts, earlier) {
+  const { t, time } = texts;
+  const { content } = note;
+  const date = time(note.consultationAt);
+  heading(pdf, earlier ? t('NOTE_EARLIER', { version: note.version, date }) : t('NOTE', { date }), earlier ? 10.5 : 12);
+  if (!note.intact) small(pdf, t('BROKEN'), DANGER);
+  row(pdf, t('REASON'), note.reason);
+  row(pdf, t('HISTORY'), content.history);
+  row(pdf, t('FINDINGS'), content.findings);
+  row(pdf, t('ASSESSMENT'), content.assessment);
+  row(pdf, t('DIAGNOSIS'), [content.diagnosis, content.diagnosisCode].filter(Boolean).join(' · '));
+  row(pdf, t('PLAN'), content.plan);
+  small(
+    pdf,
+    t('SIGNED', {
+      date: time(note.signedAt),
+      name: note.authorName,
+      hpr: note.authorHpr,
+      federation: note.federation,
+      team: note.team,
+      event: note.event,
+    })
+  );
+}
+
+// person: the patient as shown in the app. notes: every version, newest consultation first.
+export async function writeJournal(output, { person, teams, federation, items, notes, files, by, purpose, texts }) {
+  const { t, time, day } = texts;
+  const made = t('MADE', { date: time(new Date()), name: by, purpose: t(`PURPOSE_${purpose}`) });
+  const pdf = startDocument(output, { title: t('JOURNAL'), patient: person, made, texts });
+
+  heading(pdf, t('PATIENT'));
+  row(pdf, t('NAME'), person.name);
+  row(pdf, t('BIRTH_DATE'), day(person.birthDate));
+  row(pdf, t('ID_NUMBER'), person.idNumber);
+  row(pdf, t('FEDERATION'), federation);
+  row(pdf, t('TEAMS'), teams.join(', '));
+  row(pdf, t('CLUB'), person.club);
+  if (person.phone || person.email) {
+    heading(pdf, t('CONTACT'), 12);
+    row(pdf, t('PHONE'), person.phone);
+    row(pdf, t('EMAIL'), person.email);
+  }
+  if (Object.values(person.guardian).some(Boolean)) {
+    heading(pdf, t('GUARDIAN'), 12);
+    row(pdf, t('NAME'), person.guardian.name);
+    row(pdf, t('RELATION'), person.guardian.relation);
+    row(pdf, t('PHONE'), person.guardian.phone);
+    row(pdf, t('EMAIL'), person.guardian.email);
+  }
+
+  for (const type of ['CAVE', 'MEDICATION', 'RESERVATION', 'CONSENT']) {
+    heading(pdf, t(type));
+    const own = items.filter((item) => item.type === type).map(presentItem);
+    if (!own.length) small(pdf, t('NONE'));
+    for (const item of own) {
+      needSpace(pdf, 45);
+      pdf.font('bold').fontSize(10).text(item.name, MARGIN);
+      if (item.details) pdf.font('normal').text(item.details);
+      const ended = item.endedAt ? ` ${t('ENDED', { date: time(item.endedAt) })}.` : '';
+      small(pdf, `${t('ITEM_BY', { date: time(item.addedAt), name: item.addedByName })}.${ended}`);
+    }
+  }
+
+  heading(pdf, t('NOTES'));
+  if (!notes.length) small(pdf, t('NONE'));
+  for (const versions of notes) {
+    const [newest, ...earlier] = versions;
+    const attached = files.filter((file) => file.note?.equals(newest.root));
+    addNote(pdf, presentNote(newest, attached), texts, false);
+    for (const file of attached) await addFile(pdf, file, texts);
+    for (const version of earlier) addNote(pdf, presentNote(version, attached), texts, true);
+  }
+
+  const loose = files.filter((file) => !file.note);
+  if (loose.length) heading(pdf, t('FILES'));
+  for (const file of loose) await addFile(pdf, file, texts);
+  pdf.end();
+}
+
+export async function writeAccessLog(output, { patient, federation, entries, by, purpose, texts }) {
+  const { t, time } = texts;
+  const made = t('MADE', { date: time(new Date()), name: by, purpose: t(`PURPOSE_${purpose}`) });
+  const pdf = startDocument(output, { title: t('ACCESS_LOG'), patient, made, texts });
+  row(pdf, t('FEDERATION'), federation);
+
+  const columns = [
+    [t('TIME'), 95],
+    [t('WHO'), 105],
+    [t('BASIS'), 125],
+    [t('EVENT'), 170],
+  ];
+  const line = (values, font) => {
+    pdf.font(font).fontSize(8.5);
+    const height = Math.max(...values.map((value, i) => pdf.heightOfString(value, { width: columns[i][1] - 8 })));
+    needSpace(pdf, height + 10);
+    pdf.font(font).fontSize(8.5).fillColor(TEXT);
+    const { y } = pdf;
+    let x = MARGIN;
+    values.forEach((value, i) => {
+      pdf.text(value, x, y, { width: columns[i][1] - 8 });
+      x += columns[i][1];
+    });
+    pdf.x = MARGIN;
+    pdf.y = y + height + 6;
+    pdf.moveTo(MARGIN, pdf.y - 3).lineTo(MARGIN + width(pdf), pdf.y - 3).lineWidth(0.5).strokeColor('#C9D4D8').stroke();
+  };
+
+  pdf.moveDown(0.5);
+  line(columns.map(([title]) => title), 'bold');
+  let any = false;
+  for await (const entry of entries) {
+    any = true;
+    const purposeText = entry.details?.purpose ? ` (${t(`PURPOSE_${entry.details.purpose}`)})` : '';
+    line([time(entry.at), entry.actorName ?? '–', entry.basis ?? '–', t(`ACTION_${entry.action}`) + purposeText], 'normal');
+  }
+  if (!any) small(pdf, t('EMPTY_LOG'));
+  pdf.end();
+}

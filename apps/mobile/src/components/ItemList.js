@@ -16,6 +16,7 @@ export function ItemList({ type, items, patientId, canWrite, onChange }) {
   const api = useApi();
   const [error, setError] = useState(null);
   const [ending, setEnding] = useState(null);
+  const important = type === 'CAVE' || type === 'RESERVATION';
   const active = items.filter(({ endedAt }) => !endedAt);
   const ended = items.filter(({ endedAt }) => endedAt);
 
@@ -36,8 +37,8 @@ export function ItemList({ type, items, patientId, canWrite, onChange }) {
     <Card title={t(`${type}_TITLE`)}>
       {active.length ? null : <Text style={styles.muted}>{t(`${type}_NONE`)}</Text>}
       {active.map((item) => (
-        <View key={item.id} style={[styles.item, type === 'CAVE' && styles.cave]}>
-          <Text style={[styles.name, type === 'CAVE' && styles.caveName]}>{item.name}</Text>
+        <View key={item.id} style={[styles.item, important && styles.cave]}>
+          <Text style={[styles.name, important && styles.caveName]}>{item.name}</Text>
           {item.details ? <Text style={styles.details}>{item.details}</Text> : null}
           <Text style={styles.muted}>
             {t('ITEM_BY', { name: item.addedByName, date: formatDate(isoDay(item.addedAt)) })}

@@ -9,7 +9,7 @@ import { errorText } from '../../lib/errorText';
 export default function NewItem() {
   const { t } = useLanguage();
   const params = useLocalSearchParams();
-  const type = params.type === 'MEDICATION' ? 'MEDICATION' : 'CAVE';
+  const type = ['MEDICATION', 'CONSENT', 'RESERVATION'].find((known) => known === params.type) ?? 'CAVE';
   const api = useApi();
   const [name, setName] = useState('');
   const [details, setDetails] = useState('');

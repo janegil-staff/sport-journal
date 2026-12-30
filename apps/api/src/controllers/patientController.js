@@ -15,6 +15,7 @@ import {
   nameKey,
   presentListed,
   presentPatient,
+  rightsFor,
   scope,
 } from '../services/patients.js';
 
@@ -136,7 +137,7 @@ export async function show(req, res) {
     basis: basisOf(access),
     details: { shown: ['person', 'contact'] },
   });
-  res.json({ patient: presentPatient(patient, access) });
+  res.json({ patient: presentPatient(patient, access, rightsFor(patient, req.accesses)) });
 }
 
 // POST /patients

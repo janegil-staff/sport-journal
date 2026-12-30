@@ -21,6 +21,9 @@ const schema = new mongoose.Schema(
   { versionKey: false, minimize: false }
 );
 
+// For finding every entry about one patient, also searches that showed several
+schema.index({ 'details.patients': 1 }, { sparse: true });
+
 const blocked = [
   'updateOne',
   'updateMany',

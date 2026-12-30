@@ -68,7 +68,7 @@ const access = await Access.create({
   event: 'EM-kvalifisering 2027',
   from: todayInOslo(),
   to: todayInOslo(new Date(Date.now() + 21 * 24 * 60 * 60 * 1000)),
-  rights: ['READ', 'WRITE', 'SIGN', 'ATTACH'],
+  rights: ['READ', 'WRITE', 'SIGN', 'ATTACH', 'EXPORT'],
   grantedBy: admin._id,
 });
 

@@ -1,18 +1,36 @@
 // src/components/ui.js
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSession } from '../context/session';
 import { colors, maxWidth, radius, space } from '../theme';
 
+// Lets a field scroll the page to itself
+const ScrollContext = createContext(() => {});
+
 export function Screen({ children, centered = false }) {
+  const scroll = useRef(null);
+  const column = useRef(null);
+  const scrollTo = useMemo(
+    () => (node) =>
+      node?.measureLayout(
+        column.current,
+        (x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - space.md), animated: true }),
+        () => {}
+      ),
+    []
+  );
   return (
     <ScrollView
+      ref={scroll}
       style={styles.screen}
       contentContainerStyle={[styles.content, centered && styles.centered]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      <View style={styles.column}>{children}</View>
+      <View ref={column} style={styles.column}>
+        <ScrollContext value={scrollTo}>{children}</ScrollContext>
+      </View>
     </ScrollView>
   );
 }
@@ -39,21 +57,34 @@ export function Row({ label, value }) {
   );
 }
 
-export function Field({ label, hint, onChangeText, ...props }) {
+// error: a text shown under the field. The page scrolls to the field when it appears.
+export function Field({ label, hint, error, onChangeText, ...props }) {
   const { markActive } = useSession();
+  const scrollTo = useContext(ScrollContext);
+  const field = useRef(null);
+
+  useEffect(() => {
+    if (error) scrollTo(field.current);
+  }, [error, scrollTo]);
+
   return (
-    <View style={styles.field}>
+    <View ref={field} style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        style={[styles.input, props.multiline && styles.multiline]}
+        style={[styles.input, props.multiline && styles.multiline, error && styles.inputError]}
         onChangeText={(value) => {
           markActive(); // Typing counts as activity
           onChangeText(value);
         }}
         {...props}
       />
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      {hint && !error ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -134,6 +165,8 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 17, color: colors.text },
   field: { gap: space.xs },
   label: { fontSize: 15, fontWeight: '500', color: colors.text },
+  error: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.danger },
+  inputError: { borderColor: colors.danger, borderWidth: 2 },
   hint: { fontSize: 14, color: colors.muted },
   input: {
     minHeight: 48,
@@ -150,6 +183,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: space.md,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius,

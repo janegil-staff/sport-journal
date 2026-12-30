@@ -4,7 +4,7 @@ import { HttpError } from '../lib/errors.js';
 import * as v from '../lib/validate.js';
 import { Draft } from '../models/Draft.js';
 import { File } from '../models/File.js';
-import { Item } from '../models/Item.js';
+import { Item, ITEM_TYPES } from '../models/Item.js';
 import { Note } from '../models/Note.js';
 import { writeLog } from '../services/audit.js';
 import { storage } from '../services/storage.js';
@@ -19,7 +19,7 @@ import {
   presentListedNote,
   presentNote,
 } from '../services/journal.js';
-import { basisOf, findPatient } from '../services/patients.js';
+import { basisOf, findPatient, rightsFor } from '../services/patients.js';
 
 const longText = z.string().max(10_000).default('');
 const contentSchema = z.object({
@@ -77,7 +77,9 @@ async function findNote(req) {
 // GET /journal/patients/:id
 export async function show(req, res) {
   const found = await findPatient(idFrom(req), req.accesses);
-  const { patient, access } = found;
+  const { patient } = found;
+  const rights = rightsFor(patient, req.accesses);
+  const ofType = (list, wanted) => list.filter(({ type }) => type === wanted).map(presentItem);
   const [allNotes, drafts, items, files] = await Promise.all([
     Note.find({ patient: patient._id }).sort({ version: -1 }),
     Draft.find({ patient: patient._id, author: req.user._id }).sort({ updatedAt: -1 }),
@@ -97,20 +99,23 @@ export async function show(req, res) {
     files: files.map(({ _id }) => _id),
   });
   res.json({
-    cave: items.filter(({ type }) => type === 'CAVE').map(presentItem),
-    medications: items.filter(({ type }) => type === 'MEDICATION').map(presentItem),
+    cave: ofType(items, 'CAVE'),
+    medications: ofType(items, 'MEDICATION'),
+    consents: ofType(items, 'CONSENT'),
+    reservations: ofType(items, 'RESERVATION'),
     notes: notes.map(presentListedNote),
     drafts: drafts.map(({ _id, updatedAt }) => ({ id: String(_id), updatedAt })),
     files: files.map(presentFile),
-    canWrite: access.rights.includes('WRITE'),
-    canAttach: access.rights.includes('ATTACH'),
+    canWrite: rights.includes('WRITE'),
+    canAttach: rights.includes('ATTACH'),
+    canExport: rights.includes('EXPORT'),
   });
 }
 
 // POST /journal/patients/:id/items
 export async function addItem(req, res) {
   const body = v.parse(
-    z.object({ type: z.enum(['CAVE', 'MEDICATION']), name: v.text, details: v.text.or(z.literal('')).default('') }),
+    z.object({ type: z.enum(ITEM_TYPES), name: v.text, details: v.text.or(z.literal('')).default('') }),
     req.body
   );
   const found = await findPatient(idFrom(req), req.accesses);
@@ -233,7 +238,7 @@ export async function showNote(req, res) {
   res.json({
     note: presentNote(newest, files),
     earlier: earlier.map((version) => presentNote(version, files)),
-    canCorrect: newest.author.equals(req.user._id) && found.access.rights.includes('SIGN'),
+    canCorrect: newest.author.equals(req.user._id) && rightsFor(found.patient, req.accesses).includes('SIGN'),
   });
 }
 

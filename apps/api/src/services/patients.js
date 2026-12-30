@@ -34,6 +34,14 @@ export async function findPatient(patientId, accesses) {
   return { patient, access: accessFor(patient, accesses) };
 }
 
+// A doctor can have several accesses to the same team, with different rights
+export function rightsFor(patient, accesses) {
+  const own = accesses.filter(
+    ({ federation, team }) => federation.equals(patient.federation) && patient.teams.includes(team)
+  );
+  return [...new Set(own.flatMap(({ rights }) => rights))];
+}
+
 export const basisOf = (access) => `${access.team}, ${access.event}`;
 
 export function presentListed(patient, accesses) {
@@ -46,7 +54,7 @@ export function presentListed(patient, accesses) {
   };
 }
 
-export function presentPatient(patient, access) {
+export function presentPatient(patient, access, rights = access.rights) {
   const { guardian } = patient;
   return {
     id: String(patient._id),
@@ -64,6 +72,6 @@ export function presentPatient(patient, access) {
       phone: guardian?.phone ?? '',
       email: guardian?.email ?? '',
     },
-    canEdit: access.rights.includes('WRITE'),
+    canEdit: rights.includes('WRITE'),
   };
 }

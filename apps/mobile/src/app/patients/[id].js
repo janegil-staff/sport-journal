@@ -101,6 +101,9 @@ export default function Patient() {
         />
       ) : null}
 
+      <ItemList type="RESERVATION" items={journal.reservations} {...lists} />
+      <ItemList type="CONSENT" items={journal.consents} {...lists} />
+
       <Details
         title={t('PATIENT_PERSON')}
         rows={[
@@ -124,6 +127,13 @@ export default function Patient() {
           title={t('PATIENT_EDIT')}
           variant="secondary"
           onPress={() => router.push({ pathname: '/patients/edit/[id]', params: { id: patient.id } })}
+        />
+      ) : null}
+      {journal.canExport ? (
+        <Button
+          title={t('EXPORT_TITLE')}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/journal/export', params: { patientId: patient.id } })}
         />
       ) : null}
     </Screen>

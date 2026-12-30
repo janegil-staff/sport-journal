@@ -19,6 +19,10 @@ const empty = {
 const phoneProps = { keyboardType: 'phone-pad', autoComplete: 'off' };
 const emailProps = { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'off' };
 
+// Errors that are shown at a field instead of at the bottom of the page
+const idNumberErrors = ['INVALID_ID_NUMBER', 'ID_BIRTHDATE_MISMATCH'];
+const fieldErrors = [...idNumberErrors, 'INVALID_BIRTHDATE'];
+
 // onSave gets the values and must throw the API error if it fails
 export function PatientForm({ patient = empty, submitTitle, onSave }) {
   const { t, formatDate } = useLanguage();
@@ -63,6 +67,7 @@ export function PatientForm({ patient = empty, submitTitle, onSave }) {
         <Field
           label={t('PATIENT_ID_NUMBER')}
           hint={t('PATIENT_ID_HINT')}
+          error={idNumberErrors.includes(error?.code) ? errorText(t, error) : null}
           value={values.idNumber}
           onChangeText={setIdNumber}
           keyboardType="number-pad"
@@ -71,6 +76,7 @@ export function PatientForm({ patient = empty, submitTitle, onSave }) {
         <Field
           label={t('PATIENT_BIRTHDATE')}
           hint={t('PATIENT_BIRTHDATE_HINT')}
+          error={error?.code === 'INVALID_BIRTHDATE' ? errorText(t, error) : null}
           value={birthDate}
           onChangeText={setBirthDate}
           keyboardType="numbers-and-punctuation"
@@ -89,7 +95,7 @@ export function PatientForm({ patient = empty, submitTitle, onSave }) {
         <Field label={t('PATIENT_EMAIL')} value={values.guardian.email} onChangeText={setGuardian('email')} {...emailProps} />
       </Card>
 
-      {error ? <Notice tone="danger">{errorText(t, error)}</Notice> : null}
+      {error && !fieldErrors.includes(error.code) ? <Notice tone="danger">{errorText(t, error)}</Notice> : null}
       {error?.data?.patients?.map(({ id, name }) => (
         <Button
           key={id}

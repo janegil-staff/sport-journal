@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScreenGuard } from '../components/ScreenGuard';
 import { SessionProvider, useSession } from '../context/session';
+import { deleteExports } from '../lib/exportFile';
 import { LanguageProvider, useLanguage } from '../i18n';
 import { colors } from '../theme';
 
@@ -29,6 +30,7 @@ function Navigation() {
         <Stack.Screen name="patients/edit/[id]" options={{ title: t('PATIENT_EDIT') }} />
         <Stack.Screen name="journal/attach" options={{ title: t('FILE_ADD') }} />
         <Stack.Screen name="journal/file/[id]" options={{ title: t('FILE_TITLE') }} />
+        <Stack.Screen name="journal/export" options={{ title: t('EXPORT_TITLE') }} />
         <Stack.Screen name="journal/item" options={{ title: t('NAV_JOURNAL') }} />
         <Stack.Screen name="journal/write" options={{ title: t('NOTE_NEW') }} />
         <Stack.Screen name="journal/[id]" options={{ title: t('NOTE_TITLE') }} />
@@ -40,6 +42,9 @@ function Navigation() {
     </Stack>
   );
 }
+
+// In case the app was closed while an exported file was still on the phone
+deleteExports();
 
 export default function RootLayout() {
   return (

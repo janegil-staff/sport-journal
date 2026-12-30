@@ -42,6 +42,7 @@ export async function startApi(database) {
       const text = await response.text();
       return { status: response.status, body: text ? JSON.parse(text) : null };
     },
+    raw: (path, token) => fetch(base + path, { headers: { Authorization: `Bearer ${token}` } }),
     // Signs in directly. The real sign-in is tested in api.test.js.
     async tokenFor(user) {
       const token = createToken();

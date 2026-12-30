@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Confirm } from '../../../components/Confirm';
 import { Loading } from '../../../components/Loading';
-import { NoteFields } from '../../../components/NoteFields';
+import { noteFieldErrors, NoteFields } from '../../../components/NoteFields';
 import { Card, Field, Notice, Screen } from '../../../components/ui';
 import { useLoad } from '../../../components/useLoad';
 import { useApi } from '../../../context/session';
@@ -48,11 +48,18 @@ function CorrectionForm({ note }) {
   return (
     <Screen>
       <Notice>{t('NOTE_CORRECT_HELP')}</Notice>
-      <NoteFields values={values} onChange={setValues} />
+      <NoteFields
+        values={values}
+        error={error}
+        onChange={(next) => {
+          setError(null);
+          setValues(next);
+        }}
+      />
       <Card>
         <Field label={t('NOTE_REASON')} value={reason} onChangeText={setReason} multiline maxLength={1000} />
       </Card>
-      {error ? <Notice tone="danger">{errorText(t, error)}</Notice> : null}
+      {error && !noteFieldErrors.includes(error.code) ? <Notice tone="danger">{errorText(t, error)}</Notice> : null}
       <Confirm
         title={t('NOTE_CORRECT_SIGN')}
         question={t('NOTE_SIGN_CONFIRM')}

@@ -4,8 +4,12 @@ import { useLanguage } from '../i18n';
 import { space } from '../theme';
 import { Card, Field } from './ui';
 
-export function NoteFields({ values, onChange }) {
+// Errors that are shown at a field instead of at the bottom of the page
+export const noteFieldErrors = ['INVALID_CONSULTATION', 'INVALID_DIAGNOSIS_CODE'];
+
+export function NoteFields({ values, onChange, error }) {
   const { t } = useLanguage();
+  const errorFor = (code) => (error?.code === code ? t(`ERROR_${code}`) : null);
   const set = (name) => (value) => onChange({ ...values, [name]: value });
   const setContent = (name) => (value) => onChange({ ...values, content: { ...values.content, [name]: value } });
   const long = (name, label) => (
@@ -16,7 +20,7 @@ export function NoteFields({ values, onChange }) {
     <Card>
       <View style={styles.pair}>
         <View style={styles.half}>
-          <Field label={t('NOTE_DATE')} value={values.day} onChangeText={set('day')} keyboardType="numbers-and-punctuation" />
+          <Field label={t('NOTE_DATE')} value={values.day} onChangeText={set('day')} error={errorFor('INVALID_CONSULTATION')} keyboardType="numbers-and-punctuation" />
         </View>
         <View style={styles.half}>
           <Field label={t('NOTE_TIME')} value={values.time} onChangeText={set('time')} keyboardType="numbers-and-punctuation" />
@@ -34,6 +38,7 @@ export function NoteFields({ values, onChange }) {
       <Field
         label={t('NOTE_DIAGNOSIS_CODE')}
         hint={t('NOTE_DIAGNOSIS_CODE_HINT')}
+        error={errorFor('INVALID_DIAGNOSIS_CODE')}
         value={values.content.diagnosisCode}
         onChangeText={setContent('diagnosisCode')}
         autoCapitalize="characters"

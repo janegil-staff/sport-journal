@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 
 const { ObjectId } = mongoose.Schema.Types;
 
-export const RIGHTS = ['READ', 'WRITE', 'SIGN', 'ATTACH'];
+export const RIGHTS = ['READ', 'WRITE', 'SIGN', 'ATTACH', 'EXPORT'];
 
 const schema = new mongoose.Schema(
   {
