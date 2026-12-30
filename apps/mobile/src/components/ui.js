@@ -46,7 +46,7 @@ export function Field({ label, hint, onChangeText, ...props }) {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        style={styles.input}
+        style={[styles.input, props.multiline && styles.multiline]}
         onChangeText={(value) => {
           markActive(); // Typing counts as activity
           onChangeText(value);
@@ -158,6 +158,7 @@ const styles = StyleSheet.create({
   optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   optionText: { fontSize: 16, color: colors.text },
   optionTextSelected: { fontWeight: '600', color: colors.primary },
+  multiline: { minHeight: 120, paddingTop: 12, paddingBottom: 12, lineHeight: 24, textAlignVertical: 'top' },
   button: {
     minHeight: 50,
     paddingHorizontal: space.md,

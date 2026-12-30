@@ -2,6 +2,8 @@
 import { createHmac } from 'node:crypto';
 import { config } from '../config.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
+import { HttpError } from '../lib/errors.js';
+import { Patient } from '../models/Patient.js';
 
 export const nameKey = (name) => name.normalize('NFC').toLowerCase().replace(/[\s-]+/g, ' ').trim();
 
@@ -22,6 +24,14 @@ export function accessFor(patient, accesses) {
   return accesses.find(
     ({ federation, team }) => federation.equals(patient.federation) && patient.teams.includes(team)
   );
+}
+
+// Finds a patient the doctor may see, and the access that allows it.
+// Same answer whether the patient doesn't exist or belongs to another team.
+export async function findPatient(patientId, accesses) {
+  const patient = await Patient.findOne({ $and: [{ _id: patientId }, scope(accesses)] });
+  if (!patient) throw new HttpError(404, 'NOT_FOUND');
+  return { patient, access: accessFor(patient, accesses) };
 }
 
 export const basisOf = (access) => `${access.team}, ${access.event}`;

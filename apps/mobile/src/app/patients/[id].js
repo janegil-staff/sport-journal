@@ -1,10 +1,12 @@
 // apps/mobile/src/app/patients/[id].js
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
-import { Button, Card, Notice, Row, Screen } from '../../components/ui';
-import { usePatient } from '../../components/usePatient';
+import { StyleSheet, Text, View } from 'react-native';
+import { ItemList } from '../../components/ItemList';
+import { Loading } from '../../components/Loading';
+import { NoteRow } from '../../components/NoteRow';
+import { Button, Card, Row, Screen } from '../../components/ui';
+import { useLoad } from '../../components/useLoad';
 import { useLanguage } from '../../i18n';
-import { errorText } from '../../lib/errorText';
 import { colors } from '../../theme';
 
 function Details({ title, rows }) {
@@ -20,38 +22,73 @@ function Details({ title, rows }) {
 }
 
 export default function Patient() {
-  const { t, formatDate } = useLanguage();
+  const { t, formatDate, formatDateTime } = useLanguage();
   const { id } = useLocalSearchParams();
-  const { patient, error } = usePatient(id);
+  const path = encodeURIComponent(id);
+  const { data, error, reload } = useLoad(`/patients/${path}`, `/journal/patients/${path}`);
+  if (!data) return <Loading error={error} />;
 
-  if (!patient) {
-    return (
-      <Screen>
-        {error ? <Notice tone="danger">{errorText(t, error)}</Notice> : <ActivityIndicator color={colors.primary} />}
-      </Screen>
-    );
-  }
-
+  const [{ patient }, journal] = data;
   const { guardian } = patient;
   const idNumber = patient.idNumber && `${patient.idNumber.slice(0, 6)} ${patient.idNumber.slice(6)}`;
+  const lists = { patientId: patient.id, canWrite: journal.canWrite, onChange: reload };
 
   return (
     <Screen>
-      <Text accessibilityRole="header" style={styles.name}>
-        {patient.name}
+      <View>
+        <Text accessibilityRole="header" style={styles.name}>
+          {patient.name}
+        </Text>
+        <Text style={styles.muted}>{`${formatDate(patient.birthDate)} · ${patient.team}`}</Text>
+      </View>
+
+      <ItemList type="CAVE" items={journal.cave} {...lists} />
+      <ItemList type="MEDICATION" items={journal.medications} {...lists} />
+
+      {journal.canWrite ? (
+        <Button
+          title={t('NOTE_NEW')}
+          onPress={() => router.push({ pathname: '/journal/write', params: { patientId: patient.id } })}
+        />
+      ) : null}
+
+      {journal.drafts.length ? (
+        <Text accessibilityRole="header" style={styles.heading}>
+          {t('NOTE_DRAFTS')}
+        </Text>
+      ) : null}
+      {journal.drafts.map((draft) => (
+        <NoteRow
+          key={draft.id}
+          title={t('NOTE_DRAFT')}
+          details={formatDateTime(draft.updatedAt)}
+          onPress={() =>
+            router.push({ pathname: '/journal/write', params: { patientId: patient.id, draftId: draft.id } })
+          }
+        />
+      ))}
+
+      <Text accessibilityRole="header" style={styles.heading}>
+        {t('NOTE_TITLES')}
       </Text>
+      {journal.notes.length ? null : <Text style={styles.muted}>{t('NOTE_NONE')}</Text>}
+      {journal.notes.map((note) => (
+        <NoteRow
+          key={note.id}
+          title={[note.title || t('NOTE_TITLE'), note.diagnosisCode].filter(Boolean).join(' · ')}
+          details={[formatDateTime(note.consultationAt), note.authorName, note.version > 1 && t('NOTE_CORRECTED')]
+            .filter(Boolean)
+            .join(' · ')}
+          warning={note.intact ? null : t('NOTE_BROKEN')}
+          onPress={() => router.push({ pathname: '/journal/[id]', params: { id: note.id } })}
+        />
+      ))}
+
       <Details
         title={t('PATIENT_PERSON')}
         rows={[
-          [t('PATIENT_BIRTHDATE'), formatDate(patient.birthDate)],
           [t('PATIENT_ID_NUMBER'), idNumber],
-          [t('PATIENT_TEAM'), patient.team],
           [t('PATIENT_CLUB'), patient.club],
-        ]}
-      />
-      <Details
-        title={t('PATIENT_CONTACT')}
-        rows={[
           [t('PATIENT_PHONE'), patient.phone],
           [t('PATIENT_EMAIL'), patient.email],
         ]}
@@ -78,4 +115,6 @@ export default function Patient() {
 
 const styles = StyleSheet.create({
   name: { fontSize: 26, fontWeight: '700', color: colors.text },
+  heading: { fontSize: 20, fontWeight: '600', color: colors.text },
+  muted: { fontSize: 15, color: colors.muted },
 });

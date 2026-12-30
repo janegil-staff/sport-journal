@@ -9,6 +9,7 @@ import { writeLog } from '../services/audit.js';
 import {
   accessFor,
   basisOf,
+  findPatient,
   hashIdNumber,
   idNumberFields,
   nameKey,
@@ -75,14 +76,6 @@ async function checkDuplicates({ body, federation, accesses, ownId }) {
   }
 }
 
-async function findPatient(req) {
-  const patientId = v.parse(v.id, req.params.id);
-  const patient = await Patient.findOne({ $and: [{ _id: patientId }, scope(req.accesses)] });
-  // Same answer whether the patient doesn't exist or belongs to another team
-  if (!patient) throw new HttpError(404, 'NOT_FOUND');
-  return { patient, access: accessFor(patient, req.accesses) };
-}
-
 // Two doctors can register the same person at the same moment
 async function save(patient) {
   try {
@@ -134,7 +127,7 @@ export async function search(req, res) {
 
 // GET /patients/:id
 export async function show(req, res) {
-  const { patient, access } = await findPatient(req);
+  const { patient, access } = await findPatient(v.parse(v.id, req.params.id), req.accesses);
   await writeLog({
     action: 'PATIENT_OPENED',
     actor: req.user,
@@ -175,7 +168,7 @@ export async function create(req, res) {
 // PUT /patients/:id
 export async function update(req, res) {
   const body = v.parse(z.object({ version: z.number().int().min(0), ...patientFields }), req.body);
-  const { patient, access } = await findPatient(req);
+  const { patient, access } = await findPatient(v.parse(v.id, req.params.id), req.accesses);
   if (patient.__v !== body.version) throw new HttpError(409, 'PATIENT_CHANGED');
   checkPerson(body);
   await checkDuplicates({ body, federation: patient.federation, accesses: req.accesses, ownId: patient._id });

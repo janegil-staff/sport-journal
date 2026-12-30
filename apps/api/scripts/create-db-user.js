@@ -1,6 +1,6 @@
 // apps/api/scripts/create-db-user.js
 // Creates the database user the API should use in production. It can add to and read
-// the access log, but MongoDB refuses if it tries to change or delete log entries.
+// the access log and signed notes, but MongoDB refuses if it tries to change or delete them.
 // Run once with an administrator connection, and again when a step adds collections:
 //   MONGODB_ADMIN_URI="mongodb://..." DB_NAME=sportjournal DB_USER=sportjournal_api DB_PASSWORD=... \
 //     npm run create-db-user --workspace api
@@ -9,12 +9,17 @@ import mongoose from 'mongoose';
 const { MONGODB_ADMIN_URI, DB_NAME = 'sportjournal', DB_USER = 'sportjournal_api', DB_PASSWORD } = process.env;
 if (!MONGODB_ADMIN_URI || !DB_PASSWORD) throw new Error('Set MONGODB_ADMIN_URI and DB_PASSWORD');
 
-const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'patients'];
+const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'patients', 'drafts', 'items'];
+// Can be read and added to, but never changed or deleted
+const appendOnly = ['auditlogs', 'notes'];
 const setup = ['createCollection', 'createIndex', 'listIndexes'];
 
 const privileges = [
   { resource: { db: DB_NAME, collection: '' }, actions: ['listCollections'] },
-  { resource: { db: DB_NAME, collection: 'auditlogs' }, actions: ['find', 'insert', ...setup] },
+  ...appendOnly.map((collection) => ({
+    resource: { db: DB_NAME, collection },
+    actions: ['find', 'insert', ...setup],
+  })),
   ...collections.map((collection) => ({
     resource: { db: DB_NAME, collection },
     actions: ['find', 'insert', 'update', 'remove', ...setup],

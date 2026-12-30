@@ -25,6 +25,8 @@ export const config = {
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   trustProxy: Number(process.env.TRUST_PROXY ?? 0),
   encryptionKey,
+  // For the seal that shows a signed note is unchanged
+  noteKey: Buffer.from(hkdfSync('sha256', key('AUDIT_KEY'), '', 'note-seal', 32)),
   auditKey: key('AUDIT_KEY'),
   // Address of the web admin, used in invitation links
   adminUrl: (production ? required('ADMIN_URL') : process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/$/, ''),

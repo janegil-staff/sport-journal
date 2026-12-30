@@ -8,8 +8,12 @@ import { completeIdNumber } from '../src/lib/idNumber.js';
 import { createSecret } from '../src/lib/totp.js';
 import { Access } from '../src/models/Access.js';
 import { Federation } from '../src/models/Federation.js';
+import { Draft } from '../src/models/Draft.js';
+import { Item } from '../src/models/Item.js';
+import { Note } from '../src/models/Note.js';
 import { Patient } from '../src/models/Patient.js';
 import { User } from '../src/models/User.js';
+import { buildNote, encryptJson } from '../src/services/journal.js';
 import { idNumberFields, nameKey } from '../src/services/patients.js';
 
 if (process.env.NODE_ENV === 'production') throw new Error('Never seed production');
@@ -19,6 +23,11 @@ await connect(config.mongoUri);
 const emails = ['lege@demo.no', 'admin@demo.no'];
 const old = await User.find({ email: { $in: emails } });
 await Access.deleteMany({ user: { $in: old.map((user) => user._id) } });
+const oldPatients = await Patient.find({ createdBy: { $in: old.map((user) => user._id) } }).distinct('_id');
+await Draft.deleteMany({ patient: { $in: oldPatients } });
+await Item.deleteMany({ patient: { $in: oldPatients } });
+// Goes around the model, which refuses to delete signed notes
+await Note.collection.deleteMany({ patient: { $in: oldPatients } });
 await Patient.deleteMany({ createdBy: { $in: old.map((user) => user._id) } });
 await User.deleteMany({ email: { $in: emails } });
 
@@ -48,7 +57,7 @@ const doctor = await User.create({
   hprVerifiedAt: new Date(),
   hprVerifiedBy: admin._id,
 });
-await Access.create({
+const access = await Access.create({
   user: doctor._id,
   federation: federation._id,
   team: 'U20-landslaget',
@@ -70,7 +79,7 @@ const people = [
 for (const { digits, team, ...person } of people) {
   let idNumber = null;
   for (let individual = 500; !idNumber; individual += 1) idNumber = completeIdNumber(`${digits}${individual}`);
-  await Patient.create({
+  const patient = await Patient.create({
     ...person,
     ...idNumberFields(idNumber),
     nameKey: nameKey(person.name),
@@ -79,6 +88,25 @@ for (const { digits, team, ...person } of people) {
     guardian: { name: 'Forelder Eksempel', relation: 'Forelder', phone: '+47 00 00 00 00' },
     createdBy: doctor._id,
   });
+  if (person.name !== 'Nora Prøvesen') continue;
+
+  const added = { patient: patient._id, federation: federation._id, addedBy: doctor._id, addedByName: doctor.name };
+  await Item.create({ ...added, type: 'CAVE', content: encryptJson({ name: 'Penicillin', details: 'Utslett' }) });
+  await Item.create({ ...added, type: 'MEDICATION', content: encryptJson({ name: 'Ibuprofen', details: '400 mg ved behov' }) });
+  await buildNote({
+    patient,
+    access: await access.populate('federation', 'name'),
+    author: doctor,
+    consultationAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    content: {
+      history: 'Vred høyre ankel på trening i går. Kunne gå selv etterpå.',
+      findings: 'Lett hevelse lateralt. Stabil. Ikke ømhet over knokkel.',
+      assessment: 'Lett overtråkk uten mistanke om brudd.',
+      plan: 'Avlastning to dager, deretter gradvis opptrening. Ny vurdering ved behov.',
+      diagnosis: 'Forstuing av ankel',
+      diagnosisCode: 'L77',
+    },
+  }).save();
 }
 
 console.log(`

@@ -41,8 +41,16 @@ export function LanguageProvider({ children }) {
     return [day, month, year].join(language === 'no' ? '.' : '/');
   }
 
+  // Date and time where the phone is
+  function formatDateTime(value) {
+    const date = new Date(value);
+    const pad = (number) => String(number).padStart(2, '0');
+    const day = [pad(date.getDate()), pad(date.getMonth() + 1), date.getFullYear()].join(language === 'no' ? '.' : '/');
+    return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, formatDate }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, formatDate, formatDateTime }}>
       {children}
     </LanguageContext.Provider>
   );
