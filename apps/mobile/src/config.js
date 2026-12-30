@@ -10,7 +10,7 @@ function developmentUrl() {
   return host ? `http://${host}:4000` : '';
 }
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || developmentUrl();
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://monkfish-app-kzawi.ondigitalocean.app";
 
 // Sign out after this long without activity
 export const INACTIVITY_MS = 5 * 60 * 1000;
