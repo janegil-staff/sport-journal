@@ -127,6 +127,8 @@ function addNote(pdf, note, texts, earlier) {
   heading(pdf, earlier ? t('NOTE_EARLIER', { version: note.version, date }) : t('NOTE', { date }), earlier ? 10.5 : 12);
   if (!note.intact) small(pdf, t('BROKEN'), DANGER);
   row(pdf, t('REASON'), note.reason);
+  row(pdf, t('PLACE'), content.place);
+  row(pdf, t('CONTACT_TYPE'), content.contact && t(`CONTACT_${content.contact}`));
   row(pdf, t('HISTORY'), content.history);
   row(pdf, t('FINDINGS'), content.findings);
   row(pdf, t('ASSESSMENT'), content.assessment);
@@ -221,7 +223,7 @@ export async function writeJournal(output, { person, teams, federation, blocks, 
   pdf.end();
 }
 
-export async function writeAccessLog(output, { patient, federation, entries, by, purpose, texts }) {
+export async function writeAccessLog(output, { patient, federation, entries, describe, by, purpose, texts }) {
   const { t, time } = texts;
   const made = t('MADE', { date: time(new Date()), name: by, purpose: t(`PURPOSE_${purpose}`) });
   const pdf = startDocument(output, { title: t('ACCESS_LOG'), about: aboutPatient(patient, texts), made, texts });
@@ -255,7 +257,8 @@ export async function writeAccessLog(output, { patient, federation, entries, by,
   for await (const entry of entries) {
     any = true;
     const purposeText = entry.details?.purpose ? ` (${t(`PURPOSE_${entry.details.purpose}`)})` : '';
-    line([time(entry.at), entry.actorName ?? '–', entry.basis ?? '–', t(`ACTION_${entry.action}`) + purposeText], 'normal');
+    const event = [t(`ACTION_${entry.action}`) + purposeText, ...describe(entry)].join('\n');
+    line([time(entry.at), entry.actorName ?? '–', entry.basis ?? '–', event], 'normal');
   }
   if (!any) small(pdf, t('EMPTY_LOG'));
   pdf.end();

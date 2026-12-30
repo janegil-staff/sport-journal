@@ -8,6 +8,8 @@ export function NoteContent({ note, title }) {
   const { content } = note;
   const diagnosis = [content.diagnosis, content.diagnosisCode].filter(Boolean).join(' · ');
   const rows = [
+    ['NOTE_PLACE', content.place],
+    ['NOTE_CONTACT', content.contact && t(`NOTE_CONTACT_${content.contact}`)],
     ['NOTE_HISTORY', content.history],
     ['NOTE_FINDINGS', content.findings],
     ['NOTE_ASSESSMENT', content.assessment],

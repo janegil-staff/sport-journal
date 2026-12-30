@@ -154,6 +154,39 @@ test('signed notes cannot be changed unnoticed', async () => {
   assert.equal(notes.find((listed) => listed.id === id).intact, false);
 });
 
+test('place and type of contact are part of the signature, and older notes stay valid', async () => {
+  const { decryptJson, encryptJson } = await import('../src/services/journal.js');
+  const write = async (extra) => {
+    const body = { content: { history: 'Vred ankelen', ...extra }, consultationAt: new Date().toISOString() };
+    const started = (await as('author', 'POST', `/journal/patients/${patientId}/drafts`, body)).body.draft;
+    return (await sign('author', started)).body.note.id;
+  };
+  const read = async (id) => (await as('author', 'GET', `/journal/notes/${id}`)).body.note;
+  const change = async (id, values) => {
+    const note = await models.Note.findById(id);
+    const content = encryptJson({ ...decryptJson(note.content), ...values });
+    await models.Note.collection.updateOne({ _id: note._id }, { $set: { content } });
+  };
+
+  const id = await write({ place: ' Praha ', contact: 'PHONE' });
+  const { content, intact } = await read(id);
+  assert.deepEqual([content.place, content.contact, intact], ['Praha', 'PHONE', true]);
+  await change(id, { place: 'Oslo' });
+  assert.equal((await read(id)).intact, false);
+
+  // As notes were stored before these fields existed
+  const old = await write({});
+  await change(old, { place: undefined, contact: undefined });
+  assert.equal((await read(old)).intact, true);
+  await change(old, { place: 'Oslo' });
+  assert.equal((await read(old)).intact, false);
+
+  const only = { content: { place: 'Praha', contact: 'VIDEO' }, consultationAt: new Date().toISOString() };
+  const empty = (await as('author', 'POST', `/journal/patients/${patientId}/drafts`, only)).body.draft;
+  assert.equal((await sign('author', empty)).body.code, 'NOTE_EMPTY');
+  await as('author', 'DELETE', `/journal/drafts/${empty.id}`);
+});
+
 test('CAVE and medicines are ended, not deleted', async () => {
   const path = `/journal/patients/${patientId}/items`;
   const cave = await as('author', 'POST', path, { type: 'CAVE', name: 'Penicillin', details: 'Utslett' });

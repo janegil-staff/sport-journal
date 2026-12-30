@@ -8,6 +8,7 @@ import { Federation } from '../models/Federation.js';
 import { Deletion } from '../models/Deletion.js';
 import { Item } from '../models/Item.js';
 import { Patient } from '../models/Patient.js';
+import { accessDetails } from '../services/accessDetails.js';
 import { loadJournal, presentHandover, writeArchive } from '../services/archive.js';
 import { writeLog } from '../services/audit.js';
 import { blockedJournals, stopIfAnyBlocked, viewFor } from '../services/blocks.js';
@@ -70,7 +71,8 @@ export async function accessLog(req, res) {
     .sort({ seq: -1 })
     .lean()
     .cursor();
-  await send(res, 'access-log', () => writeAccessLog(res, { ...options, patient, entries }));
+  const describe = await accessDetails(patient._id, options.texts);
+  await send(res, 'access-log', () => writeAccessLog(res, { ...options, patient, entries, describe }));
 }
 
 // The access the doctor uses for the team. It must be active and include export.

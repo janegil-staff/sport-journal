@@ -1,8 +1,9 @@
 // apps/mobile/src/components/NoteFields.js
 import { StyleSheet, View } from 'react-native';
 import { useLanguage } from '../i18n';
+import { contacts } from '../lib/note';
 import { space } from '../theme';
-import { Card, Field } from './ui';
+import { Card, Choice, Field } from './ui';
 
 // Errors that are shown at a field instead of at the bottom of the page
 export const noteFieldErrors = ['INVALID_CONSULTATION', 'INVALID_DIAGNOSIS_CODE'];
@@ -26,6 +27,19 @@ export function NoteFields({ values, onChange, error }) {
           <Field label={t('NOTE_TIME')} value={values.time} onChangeText={set('time')} keyboardType="numbers-and-punctuation" />
         </View>
       </View>
+      <Choice
+        label={t('NOTE_CONTACT')}
+        value={values.content.contact}
+        onChange={setContent('contact')}
+        options={contacts.map((value) => ({ value, label: t(`NOTE_CONTACT_${value}`) }))}
+      />
+      <Field
+        label={t('NOTE_PLACE')}
+        hint={t('NOTE_PLACE_HINT')}
+        value={values.content.place ?? ''}
+        onChangeText={setContent('place')}
+        maxLength={200}
+      />
       {long('history', 'NOTE_HISTORY')}
       {long('findings', 'NOTE_FINDINGS')}
       {long('assessment', 'NOTE_ASSESSMENT')}

@@ -15,6 +15,7 @@ import { presentBlock, presentOverride, stopIfBlocked, viewFor } from '../servic
 import { storage } from '../services/storage.js';
 import {
   buildNote,
+  CONTACTS,
   decryptJson,
   encryptJson,
   FIELDS,
@@ -35,6 +36,9 @@ const contentSchema = z.object({
   plan: longText,
   diagnosis: z.string().max(200).default(''),
   diagnosisCode: z.string().max(20).default(''),
+  // Left out by older versions of the app
+  place: z.string().max(200).default(''),
+  contact: z.enum(CONTACTS).or(z.literal('')).default(''),
 });
 const noteFields = { content: contentSchema, consultationAt: z.iso.datetime() };
 const shortText = v.text.or(z.literal('')).default('');
@@ -54,7 +58,7 @@ function readyToSign(content, consultationAt) {
   // Phones can be a few minutes off
   const time = new Date(consultationAt).getTime();
   if (time > Date.now() + 5 * 60 * 1000 || time < Date.UTC(1950, 0)) throw new HttpError(400, 'INVALID_CONSULTATION');
-  return ready;
+  return { ...ready, place: content.place?.trim() ?? '', contact: content.contact ?? '' };
 }
 
 const log = (req, action, { patient, access }, details) =>

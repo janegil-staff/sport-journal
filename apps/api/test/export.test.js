@@ -222,3 +222,32 @@ test('a patient is not split between two pages of the sheet', async () => {
     assert.ok(byPage.some((page) => page.includes(`Spiller ${i}`) && page.includes(`900000${i}`)), `Spiller ${i}`);
   }
 });
+
+test('the access log says which note, file and information it was', async () => {
+  const accessId = people.author.access.id;
+  const { patient } = (await as('author', 'POST', '/patients', { accessId, name: 'Logg Testesen', birthDate: '2009-01-02' })).body;
+  await as('author', 'PUT', `/patients/${patient.id}`, { version: patient.version, name: 'Logg Testesen', birthDate: '2009-01-02', club: 'Nyklubb' });
+  const write = async (consultationAt) => {
+    const content = { history: 'Hemmelig sykdom', place: 'Hotellet i Praha', contact: 'VIDEO' };
+    const { draft } = (await as('author', 'POST', `/journal/patients/${patient.id}/drafts`, { content, consultationAt })).body;
+    await as('author', 'POST', `/journal/drafts/${draft.id}/sign`, { version: draft.version });
+    return draft.id;
+  };
+  const kept = await write('2026-03-02T09:15:00Z');
+  const gone = await write('2026-04-05T10:30:00Z');
+  await as('author', 'POST', `/journal/patients/${patient.id}/items`, { type: 'CAVE', name: 'Hemmelig allergi' });
+  await as('reader', 'GET', `/journal/notes/${kept}`);
+  await as('reader', 'GET', `/journal/patients/${patient.id}`);
+  await as('author', 'POST', '/journal/deletions', { kind: 'NOTE', id: gone, ground: 'MISLEADING', requestedBy: 'PATIENT', reason: 'x', confirmed: true });
+
+  const { text } = await pdfOf('author', `/export/patients/${patient.id}/access-log?purpose=PATIENT&language=no`);
+  const opened = text.slice(text.indexOf('Åpnet journalen'));
+  assert.match(opened, /Journalnotater: 02\.03\.2026, 10:15; 1 som senere er slettet/);
+  assert.match(opened, /CAVE og allergier: \d{2}\.\d{2}\.\d{4}/);
+  assert.match(text, /Leste journalnotat Journalnotater: 02\.03\.2026, 10:15/);
+  assert.match(text, /Endret person- eller kontaktopplysninger Klubb/);
+  assert.ok(!text.includes('Hemmelig'), 'never what it says');
+
+  const journal = await pdfOf('author', `/export/patients/${patient.id}/journal?purpose=PATIENT&language=no`);
+  for (const expected of ['Sted Hotellet i Praha', 'Type kontakt Video']) assert.ok(journal.text.includes(expected), expected);
+});

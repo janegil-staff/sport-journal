@@ -7,6 +7,9 @@ import { Note } from '../models/Note.js';
 
 export const FIELDS = ['history', 'findings', 'assessment', 'plan', 'diagnosis', 'diagnosisCode'];
 
+// Where the care was given, and how (pasientjournalforskriften § 5 b)
+export const CONTACTS = ['IN_PERSON', 'VIDEO', 'PHONE'];
+
 export const encryptJson = (value) => encrypt(JSON.stringify(value));
 export const decryptJson = (value) => JSON.parse(decrypt(value));
 
@@ -29,6 +32,8 @@ function sealOf(note, content, reason) {
     reason ?? null,
     // Only when there are files, so notes signed before files existed stay valid
     ...(note.files?.length ? [note.files.map(({ file, sha256 }) => [String(file), sha256])] : []),
+    // Only when filled in, for the same reason
+    ...(content.place || content.contact ? [{ place: content.place, contact: content.contact }] : []),
   ]);
   return createHmac('sha256', config.noteKey).update(text).digest('hex');
 }

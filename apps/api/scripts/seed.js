@@ -102,6 +102,8 @@ for (const { digits, team, ...person } of people) {
     author: doctor,
     consultationAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
     content: {
+      place: 'Treningshallen, Testby',
+      contact: 'IN_PERSON',
       history: 'Vred høyre ankel på trening i går. Kunne gå selv etterpå.',
       findings: 'Lett hevelse lateralt. Stabil. Ikke ømhet over knokkel.',
       assessment: 'Lett overtråkk uten mistanke om brudd.',

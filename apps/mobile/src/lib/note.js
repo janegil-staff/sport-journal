@@ -1,7 +1,12 @@
 // apps/mobile/src/lib/note.js
 import { parseDate } from './dates';
 
+// How the doctor met the patient
+export const contacts = ['IN_PERSON', 'VIDEO', 'PHONE'];
+
 export const emptyContent = {
+  contact: 'IN_PERSON',
+  place: '',
   history: '',
   findings: '',
   assessment: '',
