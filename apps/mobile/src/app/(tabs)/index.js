@@ -1,8 +1,8 @@
 // apps/mobile/src/app/(tabs)/index.js
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { Card, Notice, Row, Screen } from '../../components/ui';
+import { Button, Card, Notice, Row, Screen } from '../../components/ui';
 import { useApi, useSession } from '../../context/session';
 import { useLanguage } from '../../i18n';
 import { colors } from '../../theme';
@@ -39,6 +39,13 @@ export default function Home() {
           <Row label={t('HOME_EVENT')} value={access.event} />
           <Row label={t('HOME_PERIOD')} value={`${formatDate(access.from)} – ${formatDate(access.to)}`} />
           <Text style={styles.note}>{t('HOME_ACCESS_ENDS')}</Text>
+          {access.status === 'ACTIVE' && access.rights.includes('EXPORT') ? (
+            <Button
+              title={t('SHEET_TITLE')}
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/journal/sheet', params: { accessId: access.id } })}
+            />
+          ) : null}
         </Card>
       ))}
       {accesses.length ? null : <Notice>{t(role === 'admin' ? 'HOME_ADMIN_INFO' : 'HOME_NO_ACCESS')}</Notice>}

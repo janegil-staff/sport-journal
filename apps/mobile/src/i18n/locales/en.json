@@ -318,5 +318,12 @@
   "SETTINGS_SECURITY": "Security",
   "SETTINGS_SECURITY_INFO": "You are signed out automatically after {minutes} minutes without activity, and when the app restarts.",
   "SETTINGS_USER": "Signed in as",
+  "SHEET_ALL": "Choose all",
+  "SHEET_CHOOSE": "Who is going?",
+  "SHEET_CLEAR": "Remove all",
+  "SHEET_COUNT": "{count} of {all} chosen",
+  "SHEET_HELP": "One sheet with allergies, medicines, guardians and regular doctors for everyone you choose. Print it before you travel, so you have the most important things when there is no internet.",
+  "SHEET_TITLE": "Emergency sheet for the team",
+  "SHEET_WARNING": "The sheet has health information and is not protected by SportJournal. Keep it locked away or with you, and shred it after the trip. The printout is recorded in each patient's access log. If a whole journal is blocked, allergies and medicines are not on the sheet.",
   "TEST_SERVER": "TEST VERSION. Only use made-up patients."
 }

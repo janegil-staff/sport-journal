@@ -17,8 +17,9 @@ const DANGER = '#B3261E';
 const MUTED = '#546871';
 const TEXT = '#12262F';
 
-function startDocument(output, { title, patient, made, texts }) {
-  const { t, day } = texts;
+// about: who it concerns, at the bottom of every page
+function startDocument(output, { title, about, made, texts }) {
+  const { t } = texts;
   const pdf = new PDFDocument({ size: 'A4', margin: MARGIN, autoFirstPage: false, info: { Title: title } });
   pdf.registerFont('normal', join(fonts, 'DejaVuSans.ttf'));
   pdf.registerFont('bold', join(fonts, 'DejaVuSans-Bold.ttf'));
@@ -33,7 +34,7 @@ function startDocument(output, { title, patient, made, texts }) {
       .fontSize(8)
       .fillColor(MUTED)
       .text(
-        `${t('CONFIDENTIAL')} · ${patient.name}, ${day(patient.birthDate)} · ${t('PAGE', { page: number })}`,
+        `${t('CONFIDENTIAL')} · ${about} · ${t('PAGE', { page: number })}`,
         MARGIN,
         pdf.page.height - 34,
         { width: pdf.page.width - 2 * MARGIN, align: 'center', lineBreak: false }
@@ -71,6 +72,8 @@ function row(pdf, label, value) {
 
 const small = (pdf, text, color = MUTED) =>
   pdf.font('normal').fontSize(8.5).fillColor(color).text(text, MARGIN).fillColor(TEXT).moveDown(0.4);
+
+const aboutPatient = ({ name, birthDate }, { day }) => `${name}, ${day(birthDate)}`;
 
 async function addFile(pdf, file, { t, time }) {
   const { caption, name } = decryptJson(file.info);
@@ -138,7 +141,7 @@ function addNote(pdf, note, texts, earlier) {
 export async function writeJournal(output, { person, teams, federation, blocks, items, notes, files, by, purpose, texts }) {
   const { t, time, day } = texts;
   const made = t('MADE', { date: time(new Date()), name: by, purpose: t(`PURPOSE_${purpose}`) });
-  const pdf = startDocument(output, { title: t('JOURNAL'), patient: person, made, texts });
+  const pdf = startDocument(output, { title: t('JOURNAL'), about: aboutPatient(person, texts), made, texts });
 
   heading(pdf, t('PATIENT'));
   row(pdf, t('NAME'), person.name);
@@ -213,7 +216,7 @@ export async function writeJournal(output, { person, teams, federation, blocks, 
 export async function writeAccessLog(output, { patient, federation, entries, by, purpose, texts }) {
   const { t, time } = texts;
   const made = t('MADE', { date: time(new Date()), name: by, purpose: t(`PURPOSE_${purpose}`) });
-  const pdf = startDocument(output, { title: t('ACCESS_LOG'), patient, made, texts });
+  const pdf = startDocument(output, { title: t('ACCESS_LOG'), about: aboutPatient(patient, texts), made, texts });
   row(pdf, t('FEDERATION'), federation);
 
   const columns = [
@@ -247,5 +250,60 @@ export async function writeAccessLog(output, { patient, federation, entries, by,
     line([time(entry.at), entry.actorName ?? '–', entry.basis ?? '–', t(`ACTION_${entry.action}`) + purposeText], 'normal');
   }
   if (!any) small(pdf, t('EMPTY_LOG'));
+  pdf.end();
+}
+
+function describeItem(item) {
+  const { name, details, substance, strength, dose, indication } = presentItem(item);
+  const more = [substance, strength, dose, indication, details].filter(Boolean).join(', ');
+  return more ? `${name} (${more})` : name;
+}
+
+function sheetLines({ patient, items, blocked }, { t, day }) {
+  const { name, birthDate, phone, guardian, regularDoctor } = patient;
+  const lines = [{ text: `${name}, ${day(birthDate)}`, font: 'bold', size: 12 }];
+  const add = (label, parts) => {
+    const value = parts.filter(Boolean).join(', ');
+    if (value) lines.push({ text: `${t(label)}: ${value}` });
+  };
+  if (blocked) {
+    lines.push({ text: t('SHEET_BLOCKED'), font: 'bold', color: DANGER });
+  } else {
+    const cave = items.filter(({ type }) => type === 'CAVE').map(describeItem);
+    if (cave.length) lines.push({ text: `${t('CAVE')}: ${cave.join('; ')}`, font: 'bold', color: DANGER });
+    else add('CAVE', [t('SHEET_NONE')]);
+    const medicines = items.filter(({ type }) => type === 'MEDICATION').map(describeItem);
+    add('MEDICATION', [medicines.join('; ') || t('SHEET_NONE')]);
+  }
+  add('PHONE', [phone]);
+  add('GUARDIAN', [guardian?.name, guardian?.relation, guardian?.phone]);
+  add('REGULAR_DOCTOR', [regularDoctor?.name, regularDoctor?.office, regularDoctor?.phone]);
+  return lines;
+}
+
+// The most important things about several patients, for when there is no internet
+export function writeEmergencySheet(output, { team, event, federation, people, by, texts }) {
+  const { t, time } = texts;
+  const made = t('MADE', { date: time(new Date()), name: by, purpose: t('PURPOSE_OFFLINE') });
+  const about = `${team}, ${event}`;
+  const pdf = startDocument(output, { title: t('SHEET'), about, made, texts });
+  pdf.font('bold').fontSize(11).text(`${federation}, ${about}`, MARGIN);
+  small(pdf, t('SHEET_CARE'));
+
+  const page = pdf.page.height - 2 * MARGIN;
+  for (const entry of people) {
+    const lines = sheetLines(entry, texts);
+    const style = ({ font = 'normal', size = 10, color = TEXT }) => pdf.font(font).fontSize(size).fillColor(color);
+    const height = lines.reduce((sum, line) => sum + style(line).heightOfString(line.text, { width: width(pdf) }) + 3, 18);
+    // A patient is never split between two pages, unless there is more than a page
+    if (height > left(pdf) && height < page) pdf.addPage();
+    const top = pdf.y + 5;
+    pdf.moveTo(MARGIN, top).lineTo(MARGIN + width(pdf), top).lineWidth(0.5).strokeColor('#C9D4D8').stroke();
+    pdf.y = top + 6;
+    for (const line of lines) {
+      style(line).text(line.text, MARGIN, pdf.y, { width: width(pdf) });
+      pdf.y += 3;
+    }
+  }
   pdf.end();
 }

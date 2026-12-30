@@ -318,5 +318,12 @@
   "SETTINGS_SECURITY": "Sikkerhet",
   "SETTINGS_SECURITY_INFO": "Du logges ut automatisk etter {minutes} minutter uten aktivitet, og når appen startes på nytt.",
   "SETTINGS_USER": "Innlogget som",
+  "SHEET_ALL": "Velg alle",
+  "SHEET_CHOOSE": "Hvem skal være med?",
+  "SHEET_CLEAR": "Fjern alle",
+  "SHEET_COUNT": "{count} av {all} valgt",
+  "SHEET_HELP": "Ett ark med allergier, legemidler, foresatte og fastlege for alle du velger. Skriv det ut før avreise, så har du det viktigste når det ikke er internett.",
+  "SHEET_TITLE": "Nødark for laget",
+  "SHEET_WARNING": "Arket inneholder helseopplysninger og er ikke beskyttet av SportJournal. Oppbevar det innelåst eller på deg, og makuler det etter reisen. Utskriften blir registrert i tilgangsloggen til hver pasient. Er en hel journal sperret, står ikke allergier og legemidler på arket.",
   "TEST_SERVER": "TESTVERSJON. Bruk bare oppdiktede pasienter."
 }

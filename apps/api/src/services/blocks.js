@@ -27,6 +27,13 @@ export async function viewFor(patientId, user) {
   };
 }
 
+// Patients who have blocked the whole journal for somebody. Anyone can read a paper, so what
+// they blocked is left out of it, also when the doctor who prints it can see it in the app.
+export async function blockedJournals(patientIds) {
+  const blocks = await Block.find({ patient: { $in: patientIds }, note: null, endedAt: null }, 'patient');
+  return new Set(blocks.map(({ patient }) => String(patient)));
+}
+
 export function stopIfBlocked(view, entry) {
   if (!view.maySee(entry)) throw new HttpError(403, 'BLOCKED');
 }
