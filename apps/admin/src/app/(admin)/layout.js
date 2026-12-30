@@ -16,6 +16,7 @@ export default async function AdminLayout({ children }) {
         <strong className="brand">SportJournal</strong>
         <nav>
           <NavLink href="/" also="/doctors">{t('NAV_DOCTORS')}</NavLink>
+          <NavLink href="/access">{t('NAV_ACCESS')}</NavLink>
           <NavLink href="/log">{t('NAV_LOG')}</NavLink>
           <NavLink href="/security">{t('NAV_SECURITY')}</NavLink>
         </nav>

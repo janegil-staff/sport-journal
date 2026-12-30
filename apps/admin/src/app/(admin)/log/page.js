@@ -10,6 +10,7 @@ function describe({ action, details, basis }, { t, date }) {
     return `${details.team}, ${details.event}, ${date(details.from)} – ${date(details.to)}`;
   }
   if (action === 'ACCESS_PERIOD_CHANGED') return `${date(details.from)} → ${date(details.to)}`;
+  if (action === 'ACCESS_REVIEWED') return t('REVIEW_COUNT', { count: details.count });
   if (action === 'HPR_VERIFIED') return `${t('DOCTOR_HPR')} ${details.hprNumber}`;
   return null;
 }

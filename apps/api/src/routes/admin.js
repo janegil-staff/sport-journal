@@ -21,6 +21,7 @@ adminRoutes.post('/users/:id/block', users.block);
 adminRoutes.get('/teams', access.teams);
 adminRoutes.get('/access', access.list);
 adminRoutes.post('/access', access.grant);
+adminRoutes.post('/access/review', access.review);
 adminRoutes.patch('/access/:id', access.extend);
 adminRoutes.post('/access/:id/revoke', access.revoke);
 

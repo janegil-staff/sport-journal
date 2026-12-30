@@ -24,6 +24,12 @@ const schema = new mongoose.Schema(
 // For finding every entry about one patient, also searches that showed several
 schema.index({ 'details.patients': 1 }, { sparse: true });
 
+// For finding when the accesses were last reviewed
+schema.index(
+  { federation: 1, action: 1, seq: -1 },
+  { partialFilterExpression: { action: 'ACCESS_REVIEWED' } }
+);
+
 const blocked = [
   'updateOne',
   'updateMany',

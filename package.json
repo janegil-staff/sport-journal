@@ -15,6 +15,7 @@
     "unseed": "npm run unseed --workspace api --",
     "code": "npm run code --workspace api --",
     "test": "npm test --workspace api",
+    "test:online": "npm run test:online --workspace api",
     "backup": "npm run backup --workspace api",
     "restore": "npm run restore --workspace api --"
   }

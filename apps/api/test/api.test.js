@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { testDatabase } from './database.js';
 
-process.env.MONGODB_URI = process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017/sportjournal_test';
+process.env.MONGODB_URI = testDatabase('api');
 process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64');
 process.env.AUDIT_KEY = randomBytes(32).toString('base64');
 process.env.AUTH_RATE_LIMIT = '200';
@@ -21,7 +22,7 @@ const { AuditLog } = await import('../src/models/AuditLog.js');
 const { Federation } = await import('../src/models/Federation.js');
 const { Session } = await import('../src/models/Session.js');
 const { User } = await import('../src/models/User.js');
-const { accessStatus } = await import('../src/services/access.js');
+const { accessFlags, accessStatus } = await import('../src/services/access.js');
 const { verifyLog, writeLog } = await import('../src/services/audit.js');
 const { mailer } = await import('../src/services/mail.js');
 
@@ -70,7 +71,6 @@ async function signIn({ user, secret, email }) {
 }
 
 before(async () => {
-  assert.match(new URL(process.env.MONGODB_URI).pathname, /_test$/, 'The test database name must end in _test');
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
@@ -291,6 +291,41 @@ test('the web admin can pass on the visitor address, others cannot', async () =>
   assert.equal(await remaining({ 'X-Client-Ip': '203.0.113.7' }), own - 1);
   assert.equal(await remaining({ 'X-Client-Ip': '203.0.113.7', 'X-Internal-Key': 'wrong' }), own - 2);
   assert.equal(await remaining({ 'X-Client-Ip': '203.0.113.7', 'X-Internal-Key': 'test-internal-key' }), 199);
+});
+
+test('the access overview shows what needs a look, and a review is only for what was seen', async () => {
+  const federation = await Federation.create({ name: 'Turnforbundet' });
+  const admin = await createUser('gym-admin@test.no', 'admin', federation);
+  const doctor = await createUser('gym-doctor@test.no', 'doctor', federation);
+  const { token } = (await signIn(admin)).body;
+  const give = (values) =>
+    Access.create({
+      user: doctor.user._id, federation: federation._id, team: 'U20', event: 'EM', from: day(0), to: day(30),
+      rights: ['READ'], grantedBy: admin.user._id, ...values,
+    });
+  const [plain, short, long] = [await give(), await give({ to: day(3) }), await give({ to: day(200) })];
+  const revoked = await give({ to: day(200), revokedAt: new Date(), revokedBy: admin.user._id });
+  const show = async () => (await call('GET', '/admin/access', { token })).body;
+  const review = (accesses) => call('POST', '/admin/access/review', { token, body: { accesses } });
+
+  const { accesses, review: before } = await show();
+  const flags = Object.fromEntries(accesses.map((access) => [access.id, access.flags]));
+  assert.deepEqual(flags, { [plain.id]: [], [short.id]: ['ENDS_SOON'], [long.id]: ['LONG'], [revoked.id]: [] });
+  const gone = accesses.find(({ id }) => id === revoked.id);
+  assert.deepEqual([gone.status, gone.revokedByName, gone.grantedByName], ['REVOKED', admin.user.name, admin.user.name]);
+  assert.deepEqual(before, { last: null, due: true });
+
+  assert.equal((await review([plain.id, short.id])).body.code, 'ACCESS_LIST_CHANGED', 'one was not shown');
+  assert.equal((await review([])).status, 400);
+  assert.equal((await review([plain.id, short.id, long.id])).status, 204);
+  const { review: after } = await show();
+  assert.deepEqual([after.due, after.last.name], [false, admin.user.name]);
+  assert.equal(await AuditLog.countDocuments({ federation: federation._id, action: 'ACCESS_REVIEWED' }), 1);
+
+  const doctorToken = (await signIn(doctor)).body.token;
+  assert.equal((await call('GET', '/admin/access', { token: doctorToken })).status, 403);
+  assert.equal((await call('POST', '/admin/access/review', { token: doctorToken, body: { accesses: [plain.id] } })).status, 403);
+  assert.deepEqual(accessFlags({ from: '2027-01-01', to: '2027-01-08' }, '2027-01-01'), ['ENDS_SOON']);
 });
 
 test('the access log survives parallel writes and reveals tampering', async () => {

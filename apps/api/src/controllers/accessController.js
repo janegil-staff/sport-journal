@@ -4,10 +4,14 @@ import { todayInOslo } from '../lib/dates.js';
 import { HttpError } from '../lib/errors.js';
 import * as v from '../lib/validate.js';
 import { Access, RIGHTS } from '../models/Access.js';
+import { AuditLog } from '../models/AuditLog.js';
 import { User } from '../models/User.js';
-import { presentAccess } from '../services/access.js';
+import { accessFlags, presentAccess } from '../services/access.js';
 import { writeLog } from '../services/audit.js';
 import { matchTeam, teamsIn } from '../services/teams.js';
+
+// How often the admin is asked to go through the accesses. Normen says at least once a year.
+const REVIEW_DAYS = 90;
 
 async function present(access) {
   await access.populate([
@@ -25,10 +29,57 @@ async function findOpenAccess(req) {
   return access;
 }
 
-// GET /admin/access
+const lastReview = (federation) =>
+  AuditLog.findOne({ federation, action: 'ACCESS_REVIEWED' }).sort({ seq: -1 }).lean();
+
+const openIds = async (federation) =>
+  (await Access.find({ federation, revokedAt: null, to: { $gte: todayInOslo() } }, '_id')).map(({ id }) => id).sort();
+
+// GET /admin/access  The register of who has and has had access (autorisasjonsregister)
 export async function list(req, res) {
-  const accesses = await Access.find({ federation: req.federationId }).sort({ to: -1 });
-  res.json({ accesses: await Promise.all(accesses.map(present)) });
+  const [accesses, review] = await Promise.all([
+    Access.find({ federation: req.federationId })
+      .sort({ to: 1, _id: 1 })
+      .populate('federation', 'name')
+      .populate('user', 'name hprNumber active')
+      .populate('grantedBy revokedBy', 'name'),
+    lastReview(req.federationId),
+  ]);
+  res.json({
+    accesses: accesses.map((access) => ({
+      ...presentAccess(access),
+      user: {
+        id: String(access.user._id),
+        name: access.user.name,
+        hprNumber: access.user.hprNumber ?? null,
+        active: access.user.active,
+      },
+      grantedAt: access.createdAt,
+      grantedByName: access.grantedBy?.name ?? null,
+      revokedAt: access.revokedAt ?? null,
+      revokedByName: access.revokedBy?.name ?? null,
+      flags: accessFlags(access),
+    })),
+    review: {
+      last: review ? { at: review.at, name: review.actorName } : null,
+      due: !review || Date.now() - review.at > REVIEW_DAYS * 24 * 60 * 60 * 1000,
+    },
+  });
+}
+
+// POST /admin/access/review  The admin has gone through the open accesses
+export async function review(req, res) {
+  const { accesses } = v.parse(z.object({ accesses: z.array(v.id).min(1).max(5000) }), req.body);
+  // Only what the admin actually saw can be confirmed
+  const open = await openIds(req.federationId);
+  if (open.join() !== [...new Set(accesses)].sort().join()) throw new HttpError(409, 'ACCESS_LIST_CHANGED');
+  await writeLog({
+    action: 'ACCESS_REVIEWED',
+    actor: req.user,
+    federation: req.federationId,
+    details: { accesses: open, count: open.length },
+  });
+  res.status(204).end();
 }
 
 // GET /admin/teams

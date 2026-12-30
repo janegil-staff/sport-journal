@@ -15,7 +15,9 @@
     "reset-sign-in": "node --env-file-if-exists=.env scripts/reset-sign-in.js",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
     "create-db-user": "node scripts/create-db-user.js",
+    "pretest": "node test/check-mongodb.js",
     "test": "node --test test/*.test.js",
+    "test:online": "node test/online.js",
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "restore": "node --env-file-if-exists=.env scripts/restore.js"
   },

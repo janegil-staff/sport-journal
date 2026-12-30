@@ -82,6 +82,14 @@ export async function changeLastDay(id, previous, form) {
   });
 }
 
+export async function reviewAccess(ids, previous, form) {
+  return change(async () => {
+    if (form.get('checked') !== 'yes') return { error: 'INVALID_INPUT' };
+    await api('/admin/access/review', { method: 'POST', body: { accesses: ids } });
+    return { ok: 'REVIEW_DONE' };
+  });
+}
+
 export async function revokeAccess(id) {
   return change(async () => {
     await api(`/admin/access/${segment(id)}/revoke`, { method: 'POST' });

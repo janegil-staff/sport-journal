@@ -1,19 +1,17 @@
 // apps/api/test/helpers.js
 // Starts the API against a separate test database
-import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { testDatabase } from './database.js';
 
 export async function startApi(database) {
-  const uri = new URL(process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017');
-  uri.pathname = `/sportjournal_${database}_test`;
-  process.env.MONGODB_URI = uri.href;
+  const uri = testDatabase(database);
+  process.env.MONGODB_URI = uri;
   process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64');
   process.env.AUDIT_KEY = randomBytes(32).toString('base64');
   process.env.FILES_FOLDER = await mkdtemp(join(tmpdir(), 'sportjournal-test-'));
-  assert.match(uri.pathname, /_test$/);
 
   const { default: mongoose } = await import('mongoose');
   const { app } = await import('../src/app.js');
@@ -21,10 +19,10 @@ export async function startApi(database) {
   const { createToken, hashToken } = await import('../src/lib/crypto.js');
   const { Session } = await import('../src/models/Session.js');
 
-  await mongoose.connect(uri.href, { autoIndex: false, autoCreate: false });
+  await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
   await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
-  await connect(uri.href);
+  await connect(uri);
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
 
   const server = await new Promise((resolve) => {

@@ -9,6 +9,19 @@ export function accessStatus(access, today = todayInOslo()) {
   return 'ACTIVE';
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+const daysBetween = (first, last) => (Date.parse(last) - Date.parse(first)) / DAY;
+
+// What the admin should look at in an access that is open
+export function accessFlags(access, today = todayInOslo()) {
+  const status = accessStatus(access, today);
+  if (!['ACTIVE', 'UPCOMING'].includes(status)) return [];
+  const flags = [];
+  if (status === 'ACTIVE' && daysBetween(today, access.to) <= 7) flags.push('ENDS_SOON');
+  if (daysBetween(access.from, access.to) > 92) flags.push('LONG');
+  return flags;
+}
+
 export function presentAccess(access) {
   return {
     id: String(access._id),
