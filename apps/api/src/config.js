@@ -40,6 +40,9 @@ function passkeys() {
   const appId = 'no.codelab.sportjournal';
   const team = process.env.APPLE_TEAM_ID ?? '';
   if (team && !/^[A-Z0-9]{10}$/.test(team)) throw new Error('APPLE_TEAM_ID must be 10 letters and numbers');
+  // The test app for iPhone has its own ID, see apps/mobile/app.config.js
+  const appleAppId = process.env.APPLE_APP_ID || appId;
+  if (!/^[A-Za-z0-9.-]+$/.test(appleAppId)) throw new Error('APPLE_APP_ID must look like no.codelab.sportjournal');
   const androidCertificates = list('ANDROID_CERT_SHA256').map((text) => text.toUpperCase());
   if (!androidCertificates.every((text) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(text))) {
     throw new Error('ANDROID_CERT_SHA256 must look like AB:CD:..., 32 pairs. Separate several with a comma');
@@ -50,7 +53,7 @@ function passkeys() {
   return {
     domain: new URL(adminUrl).hostname,
     origins: [new URL(adminUrl).origin, ...androidOrigins], // iPhone uses the web address
-    appleApps: team ? [`${team}.${appId}`] : [],
+    appleApps: team ? [`${team}.${appleAppId}`] : [],
     androidPackage: appId,
     androidCertificates,
   };

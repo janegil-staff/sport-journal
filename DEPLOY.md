@@ -83,7 +83,12 @@ apps, Apple and Google must see that the app and the web admin's address belong 
 3. Add both to the API in DigitalOcean, and deploy:
 
        APPLE_TEAM_ID=ABCDE12345
+       APPLE_APP_ID=com.qup.sportjournal.test
        ANDROID_CERT_SHA256=AB:CD:EF:...
+
+   `APPLE_APP_ID` is only for the test app, which is built from a personal Apple account. It must
+   be the same as `IOS_BUNDLE_ID` in `apps/mobile/eas.json`. Production uses Codelab's own account
+   and leaves both out.
 
    Google Play signs with its own key. When the app is there, add that fingerprint too, after a comma.
 4. Check that `ADMIN_URL` in DigitalOcean and `PASSKEY_DOMAIN` in `apps/mobile/eas.json` are the same
