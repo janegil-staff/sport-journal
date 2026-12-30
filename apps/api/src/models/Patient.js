@@ -24,6 +24,12 @@ const schema = new mongoose.Schema(
       phone: String,
       email: String,
     },
+    // The regular doctor (fastlege), for the follow-up at home
+    regularDoctor: {
+      name: String,
+      office: String,
+      phone: String,
+    },
     createdBy: { type: ObjectId, ref: 'User', required: true },
   },
   { timestamps: true, optimisticConcurrency: true }

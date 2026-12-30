@@ -32,7 +32,7 @@ export default function Patient() {
   if (!data) return <Loading error={error} />;
 
   const [{ patient }, journal] = data;
-  const { guardian } = patient;
+  const { guardian, regularDoctor } = patient;
   const idNumber = patient.idNumber && `${patient.idNumber.slice(0, 6)} ${patient.idNumber.slice(6)}`;
   const lists = { patientId: patient.id, canWrite: journal.canWrite, onChange: reload };
 
@@ -128,6 +128,14 @@ export default function Patient() {
           [t('PATIENT_RELATION'), guardian.relation],
           [t('PATIENT_PHONE'), guardian.phone],
           [t('PATIENT_EMAIL'), guardian.email],
+        ]}
+      />
+      <Details
+        title={t('PATIENT_DOCTOR')}
+        rows={[
+          [t('PATIENT_NAME'), regularDoctor.name],
+          [t('PATIENT_OFFICE'), regularDoctor.office],
+          [t('PATIENT_PHONE'), regularDoctor.phone],
         ]}
       />
       {patient.canEdit ? (

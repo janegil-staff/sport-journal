@@ -80,13 +80,22 @@ for (const { digits, team, ...person } of people) {
     federation: federation._id,
     teams: [team],
     guardian: { name: 'Forelder Eksempel', relation: 'Forelder', phone: '+47 00 00 00 00' },
+    regularDoctor: { name: 'Lege Eksempel', office: 'Testby legesenter', phone: '+47 00 00 00 00' },
     createdBy: doctor._id,
   });
   if (person.name !== 'Nora Prøvesen') continue;
 
   const added = { patient: patient._id, federation: federation._id, addedBy: doctor._id, addedByName: doctor.name };
   await Item.create({ ...added, type: 'CAVE', content: encryptJson({ name: 'Penicillin', details: 'Utslett' }) });
-  await Item.create({ ...added, type: 'MEDICATION', content: encryptJson({ name: 'Ibuprofen', details: '400 mg ved behov' }) });
+  await Item.create({ ...added, type: 'MEDICATION', content: encryptJson({
+      name: 'Ibux',
+      details: '',
+      substance: 'Ibuprofen',
+      strength: '400 mg',
+      dose: '1 tablett inntil 3 ganger daglig ved behov',
+      indication: 'Smerter i ankel',
+      given: 'Fra i går',
+    }) });
   await buildNote({
     patient,
     access: await access.populate('federation', 'name'),

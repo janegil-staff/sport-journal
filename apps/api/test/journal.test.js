@@ -157,13 +157,17 @@ test('signed notes cannot be changed unnoticed', async () => {
 test('CAVE and medicines are ended, not deleted', async () => {
   const path = `/journal/patients/${patientId}/items`;
   const cave = await as('author', 'POST', path, { type: 'CAVE', name: 'Penicillin', details: 'Utslett' });
-  await as('author', 'POST', path, { type: 'MEDICATION', name: 'Ibuprofen' });
+  const medicine = { substance: 'Ibuprofen', strength: '400 mg', indication: 'Smerter' };
+  await as('author', 'POST', path, { type: 'MEDICATION', name: 'Ibux', medicine });
+  await as('author', 'POST', path, { type: 'CONSENT', name: 'x', medicine });
   assert.equal((await as('colleague', 'POST', `/journal/items/${cave.body.item.id}/end`)).status, 204);
 
   const journal = (await as('reader', 'GET', `/journal/patients/${patientId}`)).body;
   assert.equal(journal.cave[0].name, 'Penicillin');
   assert.ok(journal.cave[0].endedAt);
   assert.equal(journal.medications[0].endedAt, null);
+  assert.deepEqual([journal.medications[0].strength, journal.medications[0].dose], ['400 mg', '']);
+  assert.equal(journal.consents[0].strength, undefined, 'only medicines have a strength');
   assert.equal(journal.canWrite, false);
 });
 
@@ -206,7 +210,7 @@ test('other teams and missing rights are stopped everywhere', async () => {
 test('nothing readable is stored, and everything is logged', async () => {
   for (const model of ['Note', 'Draft', 'Item', 'AuditLog']) {
     const stored = JSON.stringify(await models[model].find().lean());
-    for (const secret of ['Hemmelig', 'Penicillin', 'røntgenbilde']) {
+    for (const secret of ['Hemmelig', 'Penicillin', 'Smerter', 'røntgenbilde']) {
       assert.ok(!stored.includes(secret), `${secret} is readable in ${model}`);
     }
   }

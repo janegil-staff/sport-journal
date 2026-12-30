@@ -14,6 +14,7 @@ const empty = {
   phone: '',
   email: '',
   guardian: { name: '', relation: '', phone: '', email: '' },
+  regularDoctor: { name: '', office: '', phone: '' },
 };
 
 const phoneProps = { keyboardType: 'phone-pad', autoComplete: 'off' };
@@ -32,8 +33,10 @@ export function PatientForm({ patient = empty, submitTitle, onSave }) {
   const [saving, setSaving] = useState(false);
 
   const set = (name) => (value) => setValues((current) => ({ ...current, [name]: value }));
-  const setGuardian = (name) => (value) =>
-    setValues((current) => ({ ...current, guardian: { ...current.guardian, [name]: value } }));
+  const setIn = (group) => (name) => (value) =>
+    setValues((current) => ({ ...current, [group]: { ...current[group], [name]: value } }));
+  const setGuardian = setIn('guardian');
+  const setDoctor = setIn('regularDoctor');
 
   function setIdNumber(text) {
     const idNumber = text.replace(/\D/g, '').slice(0, 11);
@@ -93,6 +96,11 @@ export function PatientForm({ patient = empty, submitTitle, onSave }) {
         <Field label={t('PATIENT_RELATION')} value={values.guardian.relation} onChangeText={setGuardian('relation')} autoComplete="off" />
         <Field label={t('PATIENT_PHONE')} value={values.guardian.phone} onChangeText={setGuardian('phone')} {...phoneProps} />
         <Field label={t('PATIENT_EMAIL')} value={values.guardian.email} onChangeText={setGuardian('email')} {...emailProps} />
+      </Card>
+      <Card title={t('PATIENT_DOCTOR')}>
+        <Field label={t('PATIENT_NAME')} value={values.regularDoctor.name} onChangeText={setDoctor('name')} autoComplete="off" />
+        <Field label={t('PATIENT_OFFICE')} value={values.regularDoctor.office} onChangeText={setDoctor('office')} autoComplete="off" />
+        <Field label={t('PATIENT_PHONE')} value={values.regularDoctor.phone} onChangeText={setDoctor('phone')} {...phoneProps} />
       </Card>
 
       {error && !fieldErrors.includes(error.code) ? <Notice tone="danger">{errorText(t, error)}</Notice> : null}

@@ -55,7 +55,7 @@ export function presentListed(patient, accesses) {
 }
 
 export function presentPatient(patient, access, rights = access.rights) {
-  const { guardian } = patient;
+  const { guardian, regularDoctor } = patient;
   return {
     id: String(patient._id),
     version: patient.__v,
@@ -71,6 +71,11 @@ export function presentPatient(patient, access, rights = access.rights) {
       relation: guardian?.relation ?? '',
       phone: guardian?.phone ?? '',
       email: guardian?.email ?? '',
+    },
+    regularDoctor: {
+      name: regularDoctor?.name ?? '',
+      office: regularDoctor?.office ?? '',
+      phone: regularDoctor?.phone ?? '',
     },
     canEdit: rights.includes('WRITE'),
   };

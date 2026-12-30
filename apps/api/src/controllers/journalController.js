@@ -6,7 +6,7 @@ import * as v from '../lib/validate.js';
 import { Deletion } from '../models/Deletion.js';
 import { Draft } from '../models/Draft.js';
 import { File } from '../models/File.js';
-import { Item, ITEM_TYPES, PERMANENT_TYPES } from '../models/Item.js';
+import { Item, ITEM_TYPES, MEDICINE_FIELDS, PERMANENT_TYPES } from '../models/Item.js';
 import { Note } from '../models/Note.js';
 import { Override } from '../models/Override.js';
 import { User } from '../models/User.js';
@@ -37,6 +37,7 @@ const contentSchema = z.object({
   diagnosisCode: z.string().max(20).default(''),
 });
 const noteFields = { content: contentSchema, consultationAt: z.iso.datetime() };
+const shortText = v.text.or(z.literal('')).default('');
 const version = z.number().int().min(0);
 
 // ICPC-2 (L77) or ICD-10 (S93.4, S934)
@@ -165,7 +166,12 @@ export async function show(req, res) {
 // POST /journal/patients/:id/items
 export async function addItem(req, res) {
   const body = v.parse(
-    z.object({ type: z.enum(ITEM_TYPES), name: v.text, details: z.string().trim().max(1000).default('') }),
+    z.object({
+      type: z.enum(ITEM_TYPES),
+      name: v.text,
+      details: z.string().trim().max(1000).default(''),
+      medicine: z.object(Object.fromEntries(MEDICINE_FIELDS.map((field) => [field, shortText]))).optional(),
+    }),
     req.body
   );
   // A decision without a reason is no use to the patient or to anyone who checks it
@@ -175,7 +181,11 @@ export async function addItem(req, res) {
     patient: found.patient._id,
     federation: found.patient.federation,
     type: body.type,
-    content: encryptJson({ name: body.name, details: body.details }),
+    content: encryptJson({
+      name: body.name,
+      details: body.details,
+      ...(body.type === 'MEDICATION' && body.medicine),
+    }),
     addedBy: req.user._id,
     addedByName: req.user.name,
   });

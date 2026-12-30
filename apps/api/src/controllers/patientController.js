@@ -42,6 +42,10 @@ const patientFields = {
       email: optional(v.email),
     })
     .default({}),
+  // Left out by older versions of the app. What is stored is then kept.
+  regularDoctor: z
+    .object({ name: optional(v.text), office: optional(v.text), phone: optional(phone) })
+    .optional(),
   confirmDuplicate: z.boolean().default(false),
 };
 
@@ -90,8 +94,17 @@ async function save(patient) {
   }
 }
 
-function personFields({ name, birthDate, club, phone: number, email, guardian }) {
-  return { name, nameKey: nameKey(name), birthDate, club, phone: number, email, guardian };
+function personFields({ name, birthDate, club, phone: number, email, guardian, regularDoctor }) {
+  return {
+    name,
+    nameKey: nameKey(name),
+    birthDate,
+    club,
+    phone: number,
+    email,
+    guardian,
+    ...(regularDoctor && { regularDoctor }),
+  };
 }
 
 // POST /patients/search  A POST, so names and numbers never end up in web server logs

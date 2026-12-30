@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import sharp from 'sharp';
+import { MEDICINE_FIELDS } from '../models/Item.js';
 import { decrypt, decryptBytes } from '../lib/crypto.js';
 import { renderPage } from './fileContent.js';
 import { decryptJson, presentItem, presentNote } from './journal.js';
@@ -159,6 +160,13 @@ export async function writeJournal(output, { person, teams, federation, blocks, 
     row(pdf, t('EMAIL'), person.guardian.email);
   }
 
+  if (Object.values(person.regularDoctor).some(Boolean)) {
+    heading(pdf, t('REGULAR_DOCTOR'), 12);
+    row(pdf, t('NAME'), person.regularDoctor.name);
+    row(pdf, t('OFFICE'), person.regularDoctor.office);
+    row(pdf, t('PHONE'), person.regularDoctor.phone);
+  }
+
   for (const type of ['CAVE', 'MEDICATION', 'RESERVATION', 'CONSENT', 'REFUSAL', 'RETENTION']) {
     heading(pdf, t(type));
     const own = items.filter((item) => item.type === type).map(presentItem);
@@ -166,7 +174,8 @@ export async function writeJournal(output, { person, teams, federation, blocks, 
     for (const item of own) {
       needSpace(pdf, 45);
       pdf.font('bold').fontSize(10).text(item.name, MARGIN);
-      if (item.details) pdf.font('normal').text(item.details);
+      const medicine = MEDICINE_FIELDS.filter((field) => item[field]).map((field) => `${t(`MEDICINE_${field}`)}: ${item[field]}`);
+      for (const line of [...medicine, item.details].filter(Boolean)) pdf.font('normal').text(line);
       const ended = item.endedAt ? ` ${t('ENDED', { date: time(item.endedAt) })}.` : '';
       small(pdf, `${t('ITEM_BY', { date: time(item.addedAt), name: item.addedByName })}.${ended}`);
     }

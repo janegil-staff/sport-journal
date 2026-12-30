@@ -6,6 +6,8 @@ import mongoose from 'mongoose';
 const { ObjectId } = mongoose.Schema.Types;
 
 export const ITEM_TYPES = ['CAVE', 'MEDICATION', 'CONSENT', 'RESERVATION', 'REFUSAL', 'RETENTION'];
+// What a medicine has besides its name (pasientjournalforskriften § 6 e). Encrypted like the rest.
+export const MEDICINE_FIELDS = ['substance', 'strength', 'dose', 'indication', 'given'];
 // Decisions that were made. They don't end.
 export const PERMANENT_TYPES = ['REFUSAL', 'RETENTION'];
 

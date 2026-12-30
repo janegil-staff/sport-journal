@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useApi } from '../context/session';
 import { useLanguage } from '../i18n';
 import { errorText } from '../lib/errorText';
+import { medicineFields } from '../lib/medicine';
 import { isoDay } from '../lib/note';
 import { colors, space } from '../theme';
 import { Confirm } from './Confirm';
@@ -54,6 +55,11 @@ export function ItemList({ type, items, patientId, canWrite, permanent = false, 
       {active.map((item) => (
         <View key={item.id} style={[styles.item, important && styles.cave]}>
           <Text style={[styles.name, important && styles.caveName]}>{item.name}</Text>
+          {medicineFields.filter((field) => item[field]).map((field) => (
+            <Text key={field} style={styles.details}>
+              {t(`MEDICINE_${field}`)}: {item[field]}
+            </Text>
+          ))}
           {item.details ? <Text style={styles.details}>{item.details}</Text> : null}
           <Text style={styles.muted}>
             {t('ITEM_BY', { name: item.addedByName, date: formatDate(isoDay(item.addedAt)) })}

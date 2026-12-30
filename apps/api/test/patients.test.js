@@ -190,3 +190,14 @@ test('admins manage teams but never see patients', async () => {
   assert.ok(listed.details.count > 0);
   assert.equal(listed.details.patients, undefined);
 });
+
+test('an older app does not remove the regular doctor', async () => {
+  const regularDoctor = { name: 'Fastlege Test', office: 'Legesenteret', phone: '+47 11 22 33 44' };
+  const { patient } = (await register('u20', { name: 'Har Fastlege', birthDate: '2001-01-01', regularDoctor })).body;
+  assert.deepEqual(patient.regularDoctor, regularDoctor);
+  const change = (body) => as('u20', 'PUT', `/patients/${patient.id}`, { name: 'Har Fastlege', birthDate: '2001-01-01', ...body });
+  const old = await change({ version: patient.version, club: 'Ny klubb' });
+  assert.deepEqual(old.body.patient.regularDoctor, regularDoctor);
+  const cleared = await change({ version: old.body.patient.version, regularDoctor: { name: '', office: '', phone: '' } });
+  assert.deepEqual(cleared.body.patient.regularDoctor, { name: '', office: '', phone: '' });
+});
