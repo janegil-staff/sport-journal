@@ -2,7 +2,9 @@
   "name": "sport-journal-monorepo",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "mobile": "npm run start --workspace mobile",
     "api": "npm run dev --workspace api",
@@ -12,6 +14,8 @@
     "seed": "npm run seed --workspace api",
     "unseed": "npm run unseed --workspace api --",
     "code": "npm run code --workspace api --",
-    "test": "npm test --workspace api"
+    "test": "npm test --workspace api",
+    "backup": "npm run backup --workspace api",
+    "restore": "npm run restore --workspace api --"
   }
 }

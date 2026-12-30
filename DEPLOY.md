@@ -70,8 +70,7 @@ Put the API's address in `apps/mobile/eas.json`, then:
 
 Upload the file with Transporter and share it through TestFlight.
 
-## Not ready for real patients
+## Not for real patients
 
-This setup has no backups, an open database address and no data processing agreements. Real
-patients need a new server with new keys, the restricted database user from
-`create-db-user.js`, tested backups, and the ROS and DPIA in place.
+Real patients need the production setup in `PRODUCTION.md`: a new server with new keys, a closed
+database, backups that are tested, and the ROS and DPIA in place.

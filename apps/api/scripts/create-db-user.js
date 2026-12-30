@@ -4,10 +4,13 @@
 // Run once with an administrator connection, and again when a step adds collections:
 //   MONGODB_ADMIN_URI="mongodb://..." DB_NAME=sportjournal DB_USER=sportjournal_api DB_PASSWORD=... \
 //     npm run create-db-user --workspace api
+// MongoDB Atlas manages roles itself. This prints the command for the same role there:
+//   npm run create-db-user --workspace api -- atlas
 import mongoose from 'mongoose';
 
 const { MONGODB_ADMIN_URI, DB_NAME = 'sportjournal', DB_USER = 'sportjournal_api', DB_PASSWORD } = process.env;
-if (!MONGODB_ADMIN_URI || !DB_PASSWORD) throw new Error('Set MONGODB_ADMIN_URI and DB_PASSWORD');
+const atlas = process.argv[2] === 'atlas';
+if (!atlas && (!MONGODB_ADMIN_URI || !DB_PASSWORD)) throw new Error('Set MONGODB_ADMIN_URI and DB_PASSWORD');
 
 const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'patients', 'drafts', 'items', 'files'];
 // Can be read and added to, but never changed or deleted
@@ -25,6 +28,15 @@ const privileges = [
     actions: ['find', 'insert', 'update', 'remove', ...setup],
   })),
 ];
+
+if (atlas) {
+  const inAtlas = (action) => action.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase();
+  const list = privileges.flatMap(({ resource, actions }) =>
+    actions.map((action) => `${inAtlas(action)}@${resource.db}${resource.collection && `.${resource.collection}`}`)
+  );
+  console.log(`atlas customDbRoles create sportjournalApi --privilege ${list.join(',')}`);
+  process.exit(0);
+}
 
 const connection = await mongoose.createConnection(MONGODB_ADMIN_URI).asPromise();
 const db = connection.useDb(DB_NAME).db;
