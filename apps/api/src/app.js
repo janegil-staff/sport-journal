@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
+import { patientRoutes } from './routes/patients.js';
 
 export const app = express();
 
@@ -21,6 +22,7 @@ app.use((req, res, next) => {
 app.get('/health', (req, res) => res.json({ ok: true }));
 app.use('/auth', authRoutes);
 app.use('/admin', adminRoutes);
+app.use('/patients', patientRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

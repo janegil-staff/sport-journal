@@ -9,7 +9,7 @@ import mongoose from 'mongoose';
 const { MONGODB_ADMIN_URI, DB_NAME = 'sportjournal', DB_USER = 'sportjournal_api', DB_PASSWORD } = process.env;
 if (!MONGODB_ADMIN_URI || !DB_PASSWORD) throw new Error('Set MONGODB_ADMIN_URI and DB_PASSWORD');
 
-const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions'];
+const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'patients'];
 const setup = ['createCollection', 'createIndex', 'listIndexes'];
 
 const privileges = [

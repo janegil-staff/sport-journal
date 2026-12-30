@@ -2,6 +2,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSession } from '../../context/session';
 import { useLanguage } from '../../i18n';
 import { colors } from '../../theme';
 
@@ -13,6 +14,7 @@ const icon = (name) =>
 export default function TabsLayout() {
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
+  const { session } = useSession();
   return (
     <Tabs
       screenOptions={{
@@ -24,6 +26,9 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('NAV_HOME'), tabBarIcon: icon('home-outline') }} />
+      <Tabs.Protected guard={session?.user.role === 'doctor'}>
+        <Tabs.Screen name="patients" options={{ title: t('NAV_PATIENTS'), tabBarIcon: icon('people-outline') }} />
+      </Tabs.Protected>
       <Tabs.Screen name="settings" options={{ title: t('NAV_SETTINGS'), tabBarIcon: icon('settings-outline') }} />
     </Tabs>
   );

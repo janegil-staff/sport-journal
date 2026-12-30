@@ -4,6 +4,7 @@ import './models/Access.js';
 import './models/AuditLog.js';
 import './models/Challenge.js';
 import './models/Federation.js';
+import './models/Patient.js';
 import './models/Session.js';
 import './models/User.js';
 

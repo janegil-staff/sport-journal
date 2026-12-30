@@ -2,8 +2,6 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
-
 // In development the API runs on the same computer as Expo, so a phone
 // on the same Wi-Fi finds it without any setup.
 function developmentUrl() {

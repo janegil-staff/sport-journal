@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { getTexts } from '@/lib/language';
 
-function describe({ action, details }, { t, date }) {
+function describe({ action, details, basis }, { t, date }) {
+  if (action === 'PATIENTS_LISTED') return `${t('LOG_COUNT', { count: details.count })} · ${basis}`;
+  if (action.startsWith('PATIENT_')) return basis;
   if (action === 'ACCESS_GRANTED') {
     return `${details.team}, ${details.event}, ${date(details.from)} – ${date(details.to)}`;
   }
@@ -52,7 +54,7 @@ export default async function LogPage({ searchParams }) {
                     {t(`LOG_${entry.action}`)}
                     <div className="muted">{describe(entry, texts)}</div>
                   </td>
-                  <td>{entry.subject ?? '–'}</td>
+                  <td>{entry.subject ?? (entry.action.startsWith('PATIENT') ? t('LOG_PATIENT') : '–')}</td>
                 </tr>
               ))}
             </tbody>

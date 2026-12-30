@@ -1,7 +1,8 @@
 // src/context/session.js
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import * as authApi from '../api/auth';
+import { request } from '../api/client';
 import { INACTIVITY_MS } from '../config';
 
 const SessionContext = createContext(null);
@@ -31,6 +32,10 @@ export function SessionProvider({ children }) {
     [session]
   );
 
+  const setUser = useCallback((user) => {
+    setSession((current) => (current ? { ...current, user } : current));
+  }, []);
+
   useEffect(() => {
     if (!session) return undefined;
 
@@ -54,7 +59,7 @@ export function SessionProvider({ children }) {
   }, [session, signOut, markActive]);
 
   return (
-    <SessionContext.Provider value={{ session, expired, signIn, signOut, markActive }}>
+    <SessionContext.Provider value={{ session, expired, signIn, signOut, setUser, markActive }}>
       <View
         style={{ flex: 1 }}
         onStartShouldSetResponderCapture={() => {
@@ -69,3 +74,25 @@ export function SessionProvider({ children }) {
 }
 
 export const useSession = () => useContext(SessionContext);
+
+// api('/patients/1') sends the session along, and signs out if the server has ended it
+export function useApi() {
+  const { session, signOut } = useSession();
+  const token = session?.token;
+  const latestSignOut = useRef(signOut);
+  useEffect(() => {
+    latestSignOut.current = signOut;
+  });
+
+  return useMemo(
+    () => async (path, options) => {
+      try {
+        return await request(path, { ...options, token });
+      } catch (error) {
+        if (error.code === 'NOT_SIGNED_IN') latestSignOut.current(true);
+        throw error;
+      }
+    },
+    [token]
+  );
+}

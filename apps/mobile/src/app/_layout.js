@@ -1,19 +1,32 @@
-// src/app/_layout.js
+// apps/mobile/src/app/_layout.js
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScreenGuard } from '../components/ScreenGuard';
 import { SessionProvider, useSession } from '../context/session';
-import { LanguageProvider } from '../i18n';
+import { LanguageProvider, useLanguage } from '../i18n';
+import { colors } from '../theme';
 
 function Navigation() {
   const { session } = useSession();
+  const { t } = useLanguage();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerTintColor: colors.primary,
+        headerTitleStyle: { color: colors.text },
+        headerBackTitle: t('AUTH_BACK'),
+      }}
+    >
       <Stack.Protected guard={!!session}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={session?.user.role === 'doctor'}>
+        <Stack.Screen name="patients/new" options={{ title: t('PATIENT_NEW') }} />
+        <Stack.Screen name="patients/[id]" options={{ title: t('PATIENT_TITLE') }} />
+        <Stack.Screen name="patients/edit/[id]" options={{ title: t('PATIENT_EDIT') }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
-        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );

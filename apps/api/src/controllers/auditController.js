@@ -7,6 +7,13 @@ import { verifyLog } from '../services/audit.js';
 
 const PAGE = 50;
 
+// Admins see that a doctor opened records, but not which patients it was
+function withoutPatients(details) {
+  if (!details?.patients) return details ?? null;
+  const { patients, ...rest } = details;
+  return { ...rest, count: patients.length };
+}
+
 // GET /admin/audit?before=120  Newest first, 50 at a time
 export async function list(req, res) {
   const { before } = v.parse(z.object({ before: z.coerce.number().int().positive().optional() }), req.query);
@@ -27,7 +34,7 @@ export async function list(req, res) {
       actorName: actorName ?? null,
       subject: names.get(details?.user) ?? details?.name ?? null,
       basis: basis ?? null,
-      details: details ?? null,
+      details: withoutPatients(details),
     })),
     next: found.length > PAGE ? entries.at(-1).seq : null,
   });

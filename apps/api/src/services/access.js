@@ -22,6 +22,18 @@ export function presentAccess(access) {
   };
 }
 
+// The accesses that are active right now and include a right
+export function activeAccesses(userId, right) {
+  const today = todayInOslo();
+  return Access.find({
+    user: userId,
+    revokedAt: null,
+    from: { $lte: today },
+    to: { $gte: today },
+    rights: right,
+  }).sort({ from: 1 });
+}
+
 // Active and upcoming access for a doctor, soonest first.
 // Always read from the database, so blocking works immediately.
 export async function currentAccesses(userId) {

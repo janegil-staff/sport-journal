@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as authApi from '../api/auth';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { Button, Card, Field, Notice, Screen } from '../components/ui';
-import { DEMO } from '../config';
 import { useSession } from '../context/session';
 import { useLanguage } from '../i18n';
 import { colors, space } from '../theme';
@@ -124,7 +123,6 @@ export default function SignIn() {
           </Card>
         )}
 
-        {DEMO ? <Notice>{t('AUTH_DEMO')}</Notice> : null}
         <LanguagePicker />
       </Screen>
     </SafeAreaView>

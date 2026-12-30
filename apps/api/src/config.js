@@ -1,4 +1,6 @@
 // apps/api/src/config.js
+import { hkdfSync } from 'node:crypto';
+
 function key(name) {
   const value = Buffer.from(process.env[name] ?? '', 'base64');
   if (value.length !== 32) throw new Error(`${name} must be 32 random bytes in base64`);
@@ -13,12 +15,16 @@ function required(name) {
 const MINUTE = 60 * 1000;
 const production = process.env.NODE_ENV === 'production';
 
+const encryptionKey = key('ENCRYPTION_KEY');
+
 export const config = {
+  // For finding a fødselsnummer without storing it readable
+  idNumberKey: Buffer.from(hkdfSync('sha256', encryptionKey, '', 'patient-id-number', 32)),
   port: Number(process.env.PORT ?? 4000),
   mongoUri: required('MONGODB_URI'),
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   trustProxy: Number(process.env.TRUST_PROXY ?? 0),
-  encryptionKey: key('ENCRYPTION_KEY'),
+  encryptionKey,
   auditKey: key('AUDIT_KEY'),
   // Address of the web admin, used in invitation links
   adminUrl: (production ? required('ADMIN_URL') : process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/$/, ''),

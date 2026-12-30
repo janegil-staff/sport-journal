@@ -4,10 +4,13 @@ import { config } from '../src/config.js';
 import { connect, disconnect } from '../src/db.js';
 import { encrypt, hashPassword } from '../src/lib/crypto.js';
 import { todayInOslo } from '../src/lib/dates.js';
+import { completeIdNumber } from '../src/lib/idNumber.js';
 import { createSecret } from '../src/lib/totp.js';
 import { Access } from '../src/models/Access.js';
 import { Federation } from '../src/models/Federation.js';
+import { Patient } from '../src/models/Patient.js';
 import { User } from '../src/models/User.js';
+import { idNumberFields, nameKey } from '../src/services/patients.js';
 
 if (process.env.NODE_ENV === 'production') throw new Error('Never seed production');
 
@@ -16,6 +19,7 @@ await connect(config.mongoUri);
 const emails = ['lege@demo.no', 'admin@demo.no'];
 const old = await User.find({ email: { $in: emails } });
 await Access.deleteMany({ user: { $in: old.map((user) => user._id) } });
+await Patient.deleteMany({ createdBy: { $in: old.map((user) => user._id) } });
 await User.deleteMany({ email: { $in: emails } });
 
 const name = 'Norges Volleyballforbund';
@@ -54,6 +58,28 @@ await Access.create({
   rights: ['READ', 'WRITE', 'SIGN', 'ATTACH'],
   grantedBy: admin._id,
 });
+
+// Made-up patients. 80 is added to the month, as in Skatteetaten's synthetic test numbers.
+const people = [
+  { name: 'Nora Prøvesen', birthDate: '2008-03-14', digits: '148308', team: 'U20-landslaget', club: 'Testby VBK' },
+  { name: 'Emil Testmann', birthDate: '2007-11-02', digits: '029107', team: 'U20-landslaget', club: 'Eksempel IL' },
+  { name: 'Sara Fiktiv', birthDate: '2009-06-21', digits: '218609', team: 'U20-landslaget', club: 'Testby VBK' },
+  // Another team: the demo doctor must not see her
+  { name: 'Ida Annenlag', birthDate: '2002-01-30', digits: '308102', team: 'A-landslaget kvinner', club: 'Eksempel IL' },
+];
+for (const { digits, team, ...person } of people) {
+  let idNumber = null;
+  for (let individual = 500; !idNumber; individual += 1) idNumber = completeIdNumber(`${digits}${individual}`);
+  await Patient.create({
+    ...person,
+    ...idNumberFields(idNumber),
+    nameKey: nameKey(person.name),
+    federation: federation._id,
+    teams: [team],
+    guardian: { name: 'Forelder Eksempel', relation: 'Forelder', phone: '+47 00 00 00 00' },
+    createdBy: doctor._id,
+  });
+}
 
 console.log(`
 Demo users ready, password demo1234

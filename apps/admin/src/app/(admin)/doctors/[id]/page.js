@@ -28,7 +28,7 @@ async function loadDoctor(id) {
 export default async function DoctorPage({ params }) {
   const { t, date, time } = await getTexts();
   const { id } = await params;
-  const { user, accesses } = await loadDoctor(id);
+  const [{ user, accesses }, { teams }] = await Promise.all([loadDoctor(id), api('/admin/teams')]);
   const open = accesses.filter(({ status }) => status === 'ACTIVE' || status === 'UPCOMING');
 
   return (
@@ -70,7 +70,10 @@ export default async function DoctorPage({ params }) {
           <h2>{t('ACCESS_GRANT')}</h2>
           <ActionForm action={grantAccess.bind(null, user.id)} submit={t('ACCESS_GRANT')}>
             <div className="fields">
-              <Field label={t('ACCESS_TEAM')} name="team" maxLength={200} />
+              <Field label={t('ACCESS_TEAM')} name="team" maxLength={200} list="teams" autoComplete="off" />
+              <datalist id="teams">
+                {teams.map((team) => <option key={team} value={team} />)}
+              </datalist>
               <Field label={t('ACCESS_EVENT')} name="event" maxLength={200} />
               <Field label={t('ACCESS_FROM')} name="from" type="date" />
               <Field label={t('ACCESS_TO')} name="to" type="date" />
@@ -84,7 +87,7 @@ export default async function DoctorPage({ params }) {
                 </label>
               ))}
             </fieldset>
-            <p className="muted">{t('ACCESS_HELP')}</p>
+            <p className="muted">{t('ACCESS_TEAM_HELP')} {t('ACCESS_HELP')}</p>
           </ActionForm>
         </section>
       )}

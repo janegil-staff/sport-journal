@@ -38,7 +38,7 @@ export function Row({ label, value }) {
   );
 }
 
-export function Field({ label, onChangeText, ...props }) {
+export function Field({ label, hint, onChangeText, ...props }) {
   const { markActive } = useSession();
   return (
     <View style={styles.field}>
@@ -52,6 +52,29 @@ export function Field({ label, onChangeText, ...props }) {
         }}
         {...props}
       />
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function Choice({ label, value, options, onChange }) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choice}>
+      <Text style={styles.label}>{label}</Text>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option.value)}
+            style={[styles.option, selected && styles.optionSelected]}
+          >
+            <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -110,6 +133,7 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 17, color: colors.text },
   field: { gap: space.xs },
   label: { fontSize: 15, fontWeight: '500', color: colors.text },
+  hint: { fontSize: 14, color: colors.muted },
   input: {
     minHeight: 48,
     paddingHorizontal: 12,
@@ -120,6 +144,19 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 17,
   },
+  choice: { gap: space.sm },
+  option: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius,
+    backgroundColor: colors.surface,
+  },
+  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionText: { fontSize: 16, color: colors.text },
+  optionTextSelected: { fontWeight: '600', color: colors.primary },
   button: {
     minHeight: 50,
     paddingHorizontal: space.md,

@@ -7,6 +7,7 @@ import { Access, RIGHTS } from '../models/Access.js';
 import { User } from '../models/User.js';
 import { presentAccess } from '../services/access.js';
 import { writeLog } from '../services/audit.js';
+import { matchTeam, teamsIn } from '../services/teams.js';
 
 async function present(access) {
   await access.populate([
@@ -30,6 +31,11 @@ export async function list(req, res) {
   res.json({ accesses: await Promise.all(accesses.map(present)) });
 }
 
+// GET /admin/teams
+export async function teams(req, res) {
+  res.json({ teams: await teamsIn(req.federationId) });
+}
+
 // POST /admin/access
 export async function grant(req, res) {
   const body = v.parse(
@@ -50,6 +56,7 @@ export async function grant(req, res) {
   if (!doctor.hprVerifiedAt) throw new HttpError(409, 'HPR_NOT_VERIFIED');
 
   const { userId, ...fields } = body;
+  fields.team = await matchTeam(req.federationId, body.team);
   const access = new Access({
     ...fields,
     rights: [...new Set(body.rights)],

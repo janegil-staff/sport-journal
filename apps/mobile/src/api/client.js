@@ -2,9 +2,10 @@
 import { API_URL } from '../config';
 
 export class ApiError extends Error {
-  constructor(code) {
+  constructor(code, data = {}) {
     super(code);
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -26,6 +27,6 @@ export async function request(path, { method = 'GET', body, token } = {}) {
   }
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(data.code ?? 'UNKNOWN');
+  if (!response.ok) throw new ApiError(data.code ?? 'UNKNOWN', data);
   return data;
 }

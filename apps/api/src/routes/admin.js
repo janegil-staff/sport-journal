@@ -17,6 +17,7 @@ adminRoutes.post('/users/:id/invite', users.resendInvite);
 adminRoutes.post('/users/:id/verify-hpr', users.verifyHpr);
 adminRoutes.post('/users/:id/block', users.block);
 
+adminRoutes.get('/teams', access.teams);
 adminRoutes.get('/access', access.list);
 adminRoutes.post('/access', access.grant);
 adminRoutes.patch('/access/:id', access.extend);
