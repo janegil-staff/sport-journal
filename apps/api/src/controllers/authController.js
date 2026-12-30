@@ -9,33 +9,9 @@ import * as v from '../lib/validate.js';
 import { Challenge } from '../models/Challenge.js';
 import { Session } from '../models/Session.js';
 import { User } from '../models/User.js';
-import { currentAccesses } from '../services/access.js';
 import { writeLog } from '../services/audit.js';
 import { findInvited } from '../services/invite.js';
-
-async function presentUser(user) {
-  const accesses = user.role === 'doctor' ? await currentAccesses(user._id) : [];
-  return {
-    id: String(user._id),
-    name: user.name,
-    role: user.role,
-    testServer: config.testServer,
-    access: accesses[0] ?? null,
-    accesses,
-  };
-}
-
-async function startSession(user) {
-  await writeLog({ action: 'LOGIN', actor: user });
-  const token = createToken();
-  await Session.create({
-    user: user._id,
-    tokenHash: hashToken(token),
-    lastActiveAt: new Date(),
-    expiresAt: new Date(Date.now() + config.sessionMaxMs),
-  });
-  return { token, user: await presentUser(user) };
-}
+import { presentUser, startSession } from '../services/session.js';
 
 // POST /auth/login
 export async function login(req, res) {

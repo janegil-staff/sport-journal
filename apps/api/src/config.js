@@ -30,6 +30,32 @@ function spaces() {
   };
 }
 
+const adminUrl = (production ? required('ADMIN_URL') : process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/$/, '');
+
+const list = (name) => (process.env[name] ?? '').split(',').map((part) => part.trim()).filter(Boolean);
+
+// A passkey belongs to one web address: the web admin's. The apps are allowed to use the same
+// address when they are listed in the two files under /.well-known in the web admin.
+function passkeys() {
+  const appId = 'no.codelab.sportjournal';
+  const team = process.env.APPLE_TEAM_ID ?? '';
+  if (team && !/^[A-Z0-9]{10}$/.test(team)) throw new Error('APPLE_TEAM_ID must be 10 letters and numbers');
+  const androidCertificates = list('ANDROID_CERT_SHA256').map((text) => text.toUpperCase());
+  if (!androidCertificates.every((text) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(text))) {
+    throw new Error('ANDROID_CERT_SHA256 must look like AB:CD:..., 32 pairs. Separate several with a comma');
+  }
+  const androidOrigins = androidCertificates.map(
+    (text) => `android:apk-key-hash:${Buffer.from(text.replaceAll(':', ''), 'hex').toString('base64url')}`
+  );
+  return {
+    domain: new URL(adminUrl).hostname,
+    origins: [new URL(adminUrl).origin, ...androidOrigins], // iPhone uses the web address
+    appleApps: team ? [`${team}.${appId}`] : [],
+    androidPackage: appId,
+    androidCertificates,
+  };
+}
+
 export const config = {
   testServer,
   // The header where the hosting provider puts the visitor's address, for example do-connecting-ip
@@ -50,7 +76,10 @@ export const config = {
   noteKey: Buffer.from(hkdfSync('sha256', key('AUDIT_KEY'), '', 'note-seal', 32)),
   auditKey: key('AUDIT_KEY'),
   // Address of the web admin, used in invitation links
-  adminUrl: (production ? required('ADMIN_URL') : process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  adminUrl,
+  passkeys: passkeys(),
+  maxPasskeys: 10,
+  recentSignInMs: 10 * MINUTE, // Adding a passkey needs a sign-in this new
   // Shared with the web admin's server, see middleware/rateLimit.js
   internalKey: production ? required('INTERNAL_KEY') : process.env.INTERNAL_KEY || '',
   // Without a Resend key, development prints emails in the terminal

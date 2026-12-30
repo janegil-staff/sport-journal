@@ -8,6 +8,8 @@ import './models/Federation.js';
 import './models/File.js';
 import './models/Item.js';
 import './models/Note.js';
+import './models/Passkey.js';
+import './models/PasskeyChallenge.js';
 import './models/Patient.js';
 import './models/Session.js';
 import './models/User.js';

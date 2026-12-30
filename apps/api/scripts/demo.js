@@ -6,6 +6,7 @@ import { Draft } from '../src/models/Draft.js';
 import { File } from '../src/models/File.js';
 import { Item } from '../src/models/Item.js';
 import { Note } from '../src/models/Note.js';
+import { Passkey } from '../src/models/Passkey.js';
 import { Patient } from '../src/models/Patient.js';
 import { Session } from '../src/models/Session.js';
 import { User } from '../src/models/User.js';
@@ -56,6 +57,7 @@ export async function deleteDemo(demo) {
   await Note.collection.deleteMany({ patient: { $in: demo.patients } });
   await Patient.deleteMany({ _id: { $in: demo.patients } });
   await Access.deleteMany({ user: { $in: demo.users } });
+  await Passkey.deleteMany({ user: { $in: demo.users } });
   await Session.deleteMany({ user: { $in: demo.users } });
   await Challenge.deleteMany({ user: { $in: demo.users } });
   await User.deleteMany({ _id: { $in: demo.users } });

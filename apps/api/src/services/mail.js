@@ -17,3 +17,22 @@ async function printInTerminal({ to, subject, text }) {
 
 // An object, so tests can replace send
 export const mailer = { send: config.resendApiKey ? sendWithResend : printInTerminal };
+
+// So the person finds out if somebody else did it. The passkey is kept even if this fails.
+export async function sendPasskeyAdded(user, device) {
+  const text = `Hei ${user.name},
+
+En ny passkey er lagt til på kontoen din i SportJournal (${device}). Var det ikke deg, kontakt administratoren i særforbundet med en gang.
+
+--
+
+Hi ${user.name},
+
+A new passkey was added to your SportJournal account (${device}). If this wasn't you, contact the administrator in your federation right away.
+`;
+  try {
+    await mailer.send({ to: user.email, subject: 'Ny passkey i SportJournal / New passkey in SportJournal', text });
+  } catch (error) {
+    console.error('Could not send the passkey notice:', error.message);
+  }
+}

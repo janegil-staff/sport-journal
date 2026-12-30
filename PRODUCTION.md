@@ -89,6 +89,9 @@ Production is not updated when you push. Test on the test server first, then dep
 
 Never run `seed.js` in production.
 
+5. Set up passkeys as in `DEPLOY.md`, with the production address in `PASSKEY_DOMAIN`, before you
+   build the apps.
+
 ## 7. Test the restore
 
 Do this **before the first real patient**, and every six months. A backup that has never been

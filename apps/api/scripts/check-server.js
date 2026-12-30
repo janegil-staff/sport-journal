@@ -42,6 +42,10 @@ else bad('INTERNAL_KEY is missing');
 if (/repo: .*FILL-IN/.test(yaml)) bad('repo is not filled in');
 if (!isFilled('ADMIN_URL')) later('ADMIN_URL is filled in after Vercel');
 else if (!settings.ADMIN_URL.startsWith('https://')) bad('ADMIN_URL must start with https://');
+if (settings.APPLE_TEAM_ID && !/^[A-Z0-9]{10}$/.test(settings.APPLE_TEAM_ID)) bad('APPLE_TEAM_ID must be 10 letters and numbers');
+if (settings.ANDROID_CERT_SHA256 && !/^([0-9A-F]{2}:){31}[0-9A-F]{2}(,|$)/i.test(settings.ANDROID_CERT_SHA256)) {
+  bad('ANDROID_CERT_SHA256 must look like AB:CD:..., 32 pairs');
+}
 if (production) {
   if ('TEST_SERVER' in settings) bad('TEST_SERVER must not be set in production');
   if (!isFilled('ALERT_EMAIL')) bad('ALERT_EMAIL is not filled in');

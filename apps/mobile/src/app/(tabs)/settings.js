@@ -1,6 +1,7 @@
 // src/app/(tabs)/settings.js
 import { StyleSheet, Text } from 'react-native';
 import { LanguagePicker } from '../../components/LanguagePicker';
+import { Passkeys } from '../../components/Passkeys';
 import { Button, Card, Row, Screen } from '../../components/ui';
 import { INACTIVITY_MS } from '../../config';
 import { useSession } from '../../context/session';
@@ -22,6 +23,7 @@ export default function Settings() {
       <Card title={t('SETTINGS_LANGUAGE')}>
         <LanguagePicker />
       </Card>
+      <Passkeys />
       <Card title={t('SETTINGS_SECURITY')}>
         <Text style={styles.text}>{t('SETTINGS_SECURITY_INFO', { minutes: INACTIVITY_MS / 60000 })}</Text>
       </Card>

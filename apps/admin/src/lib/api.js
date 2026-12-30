@@ -51,7 +51,7 @@ export async function api(path, { method = 'GET', body, token } = {}) {
 
   const data = await response.json().catch(() => null);
   if (response.ok) return data;
-  if (data?.code === 'NOT_SIGNED_IN') redirect('/sign-in?expired=1');
+  if (data?.code === 'NOT_SIGNED_IN') redirect(session ? '/sign-in?expired=1' : '/sign-in');
   throw new ApiError(data?.code ?? 'UNKNOWN');
 }
 

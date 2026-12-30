@@ -16,4 +16,9 @@ export const startActivation = (inviteToken, setupCode) =>
 export const activate = (inviteToken, setupCode, password, code) =>
   request('/auth/activate', { method: 'POST', body: { inviteToken, setupCode, password, code, signIn: true } });
 
+// Sign-in with a passkey. Returns { challengeId, options }, then { token, user }
+export const startPasskeySignIn = () => request('/passkeys/sign-in/start', { method: 'POST' });
+export const passkeySignIn = (challengeId, response) =>
+  request('/passkeys/sign-in', { method: 'POST', body: { challengeId, response } });
+
 export const logout = (token) => request('/auth/logout', { method: 'POST', token });

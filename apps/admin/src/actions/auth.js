@@ -4,7 +4,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
-import { api, attempt, clearSession, saveSession } from '@/lib/api';
+import { api, attempt, clearSession } from '@/lib/api';
+import { acceptAdmin } from '@/lib/signIn';
 import { isLanguage } from '@/lib/translate';
 
 const field = (form, name) => String(form.get(name) ?? '');
@@ -20,18 +21,14 @@ export async function signIn(previous, form) {
 }
 
 export async function confirmCode(previous, form) {
-  const result = await attempt(async () => {
-    const { token, user } = await api('/auth/verify', {
-      method: 'POST',
-      body: { challengeId: field(form, 'challengeId'), code: field(form, 'code').replace(/\s/g, '') },
-    });
-    if (user.role !== 'admin') {
-      await api('/auth/logout', { method: 'POST', token });
-      return { error: 'ONLY_ADMINS' };
-    }
-    await saveSession(token);
-    return { ok: true };
-  });
+  const result = await attempt(async () =>
+    acceptAdmin(
+      await api('/auth/verify', {
+        method: 'POST',
+        body: { challengeId: field(form, 'challengeId'), code: field(form, 'code').replace(/\s/g, '') },
+      })
+    )
+  );
   if (result.ok) redirect('/');
   return result;
 }

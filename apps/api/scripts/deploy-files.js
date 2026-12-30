@@ -34,6 +34,7 @@ function githubRepo() {
 const internalKey = randomBytes(32).toString('base64url');
 const settings = [
   ...(production ? [] : [['TEST_SERVER', '1']]),
+  ...(production ? [['APPLE_TEAM_ID', 'FILL-IN'], ['ANDROID_CERT_SHA256', 'FILL-IN']] : []),
   ['CLIENT_IP_HEADER', 'do-connecting-ip'],
   ['TRUST_PROXY', '1'],
   ['PORT', '4000'],

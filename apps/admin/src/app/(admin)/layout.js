@@ -17,6 +17,7 @@ export default async function AdminLayout({ children }) {
         <nav>
           <NavLink href="/" also="/doctors">{t('NAV_DOCTORS')}</NavLink>
           <NavLink href="/log">{t('NAV_LOG')}</NavLink>
+          <NavLink href="/security">{t('NAV_SECURITY')}</NavLink>
         </nav>
         <div className="account">
           <LanguagePicker />

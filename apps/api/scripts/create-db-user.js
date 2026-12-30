@@ -12,7 +12,7 @@ const { MONGODB_ADMIN_URI, DB_NAME = 'sportjournal', DB_USER = 'sportjournal_api
 const atlas = process.argv[2] === 'atlas';
 if (!atlas && (!MONGODB_ADMIN_URI || !DB_PASSWORD)) throw new Error('Set MONGODB_ADMIN_URI and DB_PASSWORD');
 
-const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'patients', 'drafts', 'items', 'files'];
+const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'passkeys', 'passkeychallenges', 'patients', 'drafts', 'items', 'files'];
 // Can be read and added to, but never changed or deleted
 const appendOnly = ['auditlogs', 'notes'];
 const setup = ['createCollection', 'createIndex', 'listIndexes'];

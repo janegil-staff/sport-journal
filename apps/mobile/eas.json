@@ -7,7 +7,8 @@
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://monkfish-app-kzawi.ondigitalocean.app"
+        "EXPO_PUBLIC_API_URL": "https://monkfish-app-kzawi.ondigitalocean.app",
+        "PASSKEY_DOMAIN": "sport-journal-3g8f.vercel.app"
       }
     },
     "production": {

@@ -8,6 +8,7 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { Button, Card, Field, Notice, Screen } from '../components/ui';
 import { useSession } from '../context/session';
 import { useLanguage } from '../i18n';
+import { canUsePasskeys, getPasskey } from '../lib/passkey';
 import { colors, space } from '../theme';
 
 const knownErrors = [
@@ -16,6 +17,9 @@ const knownErrors = [
   'INVALID_LOGIN',
   'NETWORK',
   'NOT_CONFIGURED',
+  'PASSKEY_FAILED',
+  'PASSKEY_NONE_HERE',
+  'PASSKEY_UNKNOWN',
   'TOO_MANY_ATTEMPTS',
 ];
 
@@ -37,11 +41,18 @@ export default function SignIn() {
     try {
       await action();
     } catch (e) {
+      if (e.code === 'PASSKEY_CANCELLED') return; // The person closed the window
       setError(knownErrors.includes(e.code) ? e.code : 'UNKNOWN');
     } finally {
       setLoading(false);
     }
   }
+
+  const submitPasskey = () =>
+    run(async () => {
+      const { challengeId: id, options } = await authApi.startPasskeySignIn();
+      signIn(await authApi.passkeySignIn(id, await getPasskey(options)));
+    });
 
   const submitLogin = () => {
     if (!email || !password) return;
@@ -95,6 +106,7 @@ export default function SignIn() {
           </Card>
         ) : (
           <Card>
+            {canUsePasskeys ? <Button title={t('PASSKEY_SIGN_IN')} onPress={submitPasskey} loading={loading} /> : null}
             <Field
               key="email"
               label={t('AUTH_EMAIL')}
@@ -118,6 +130,7 @@ export default function SignIn() {
             {error ? <Notice tone="danger">{t(`ERROR_${error}`)}</Notice> : null}
             <Button
               title={t('AUTH_CONTINUE')}
+              variant={canUsePasskeys ? 'secondary' : 'primary'}
               onPress={submitLogin}
               loading={loading}
               disabled={!email || !password}

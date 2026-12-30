@@ -70,6 +70,35 @@ Put the API's address in `apps/mobile/eas.json`, then:
 
 Upload the file with Transporter and share it through TestFlight.
 
+## Passkeys
+
+Sign-in with Face ID, fingerprint or screen lock. The web admin needs no extra settings. For the
+apps, Apple and Google must see that the app and the web admin's address belong together.
+
+1. Find the **Apple Team ID**, 10 letters and numbers, at developer.apple.com under Membership.
+2. Find the **SHA-256 fingerprint** of the Android key. From `apps/mobile`, choose the `apk` profile in:
+
+       npx eas-cli@latest credentials --platform android
+
+3. Add both to the API in DigitalOcean, and deploy:
+
+       APPLE_TEAM_ID=ABCDE12345
+       ANDROID_CERT_SHA256=AB:CD:EF:...
+
+   Google Play signs with its own key. When the app is there, add that fingerprint too, after a comma.
+4. Check that `ADMIN_URL` in DigitalOcean and `PASSKEY_DOMAIN` in `apps/mobile/eas.json` are the same
+   address, the last one without `https://`.
+5. Open these two on the web admin's address. They must show the Team ID and the fingerprint:
+
+       /.well-known/apple-app-site-association
+       /.well-known/assetlinks.json
+
+6. **Then** build the apps. The phones read the files when the app is installed and keep them for a
+   while, so if a passkey is refused after a change, delete the app and install it again.
+
+A passkey belongs to one address. When the web admin moves, everyone must add their passkeys again.
+Password and one-time code still work, so nobody is locked out.
+
 ## Not for real patients
 
 Real patients need the production setup in `PRODUCTION.md`: a new server with new keys, a closed

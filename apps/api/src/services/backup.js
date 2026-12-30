@@ -21,9 +21,10 @@ const KEEP_DAYS = 35;
 const KEEP_AT_LEAST = 7;
 const BATCH = 500;
 
-// Drafts come before notes and the log last, so a note signed during the backup is never lost.
+// The order is part of the format: only add new ones at the end.
+// Drafts come before notes and the log after both, so a note signed during the backup is never lost.
 // Sessions and sign-in attempts are left out: everyone signs in again after a restore.
-const MODELS = ['Federation', 'User', 'Access', 'Patient', 'Draft', 'Note', 'Item', 'File', 'AuditLog'];
+const MODELS = ['Federation', 'User', 'Access', 'Patient', 'Draft', 'Note', 'Item', 'File', 'AuditLog', 'Passkey'];
 const collectionOf = (name) => mongoose.model(name).collection;
 
 // The name is part of the seal, so an old backup can't be passed off as a new one

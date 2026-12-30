@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { confirmCode, signIn } from '@/actions/auth';
 import { ActionForm } from '@/components/ActionForm';
 import { Field } from '@/components/Field';
+import { SignInWithPasskey } from '@/components/PasskeyButton';
 import { useTexts } from '@/components/TextsProvider';
 
 export function SignInForm() {
@@ -20,7 +21,8 @@ export function SignInForm() {
   if (!challengeId) {
     return (
       <section className="card">
-        <ActionForm key="password" action={submitPassword} submit={t('AUTH_CONTINUE')}>
+        <SignInWithPasskey />
+        <ActionForm key="password" action={submitPassword} submit={t('AUTH_CONTINUE')} variant="secondary">
           <Field label={t('AUTH_EMAIL')} name="email" type="email" autoComplete="username" />
           <Field label={t('AUTH_PASSWORD')} name="password" type="password" autoComplete="current-password" />
         </ActionForm>

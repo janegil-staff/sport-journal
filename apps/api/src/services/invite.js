@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { createToken, hashToken } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { Challenge } from '../models/Challenge.js';
+import { Passkey } from '../models/Passkey.js';
 import { Session } from '../models/Session.js';
 import { User } from '../models/User.js';
 import { writeLog } from './audit.js';
@@ -123,7 +124,7 @@ The link is personal, works for 72 hours and must not be shared with anyone. If 
   }
 }
 
-// Removes the password and the authenticator app, ends every open sign-in, and emails a
+// Removes the password, the authenticator app and the passkeys, ends every open sign-in, and emails a
 // new link to the person. Accesses, drafts and notes are not changed.
 // Returns null if the account isn't active, otherwise { inviteSent, setupCode }.
 export async function resetSignIn(user, actor) {
@@ -140,6 +141,7 @@ export async function resetSignIn(user, actor) {
     }
   );
   if (result.modifiedCount !== 1) return null;
+  await Passkey.deleteMany({ user: user._id });
   await Session.deleteMany({ user: user._id });
   await Challenge.deleteMany({ user: user._id });
   return { inviteSent: await sendInvite(user, token, { reset: true }), setupCode };

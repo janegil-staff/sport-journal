@@ -9,6 +9,7 @@ import { authRoutes } from './routes/auth.js';
 import { exportRoutes } from './routes/export.js';
 import { fileRoutes } from './routes/files.js';
 import { journalRoutes } from './routes/journal.js';
+import { passkeyRoutes } from './routes/passkeys.js';
 import { patientRoutes } from './routes/patients.js';
 
 export const app = express();
@@ -27,6 +28,7 @@ app.use(express.json({ limit: '200kb' }));
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 app.use('/auth', authRoutes);
+app.use('/passkeys', passkeyRoutes);
 app.use('/admin', adminRoutes);
 app.use('/patients', patientRoutes);
 app.use('/journal', journalRoutes);

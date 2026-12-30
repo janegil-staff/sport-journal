@@ -27,7 +27,7 @@ trailer<</Root 1 0 R/Size 4>>
 async function everything() {
   const all = {};
   for (const model of Object.values(mongoose.models)) {
-    if (!['Session', 'Challenge'].includes(model.modelName)) {
+    if (!['Session', 'Challenge', 'PasskeyChallenge'].includes(model.modelName)) {
       all[model.modelName] = await model.collection.find({}, { promoteValues: false }).sort({ _id: 1 }).toArray();
     }
   }

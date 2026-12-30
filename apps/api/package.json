@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "@simplewebauthn/server": "^14.2.1",
     "aws4fetch": "^1.0.20",
     "cors": "^2.8.6",
     "dejavu-fonts-ttf": "^2.37.3",
