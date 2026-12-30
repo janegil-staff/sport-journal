@@ -3,17 +3,18 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, space } from '../theme';
 
-export function NoteRow({ title, details, warning, onPress }) {
+export function NoteRow({ title, details, warning, mark, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, details, warning].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, details, mark, warning].filter(Boolean).join(', ')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.primarySoft }]}
     >
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.details}>{details}</Text>
+        {mark ? <Text style={styles.details}>{mark}</Text> : null}
         {warning ? <Text style={styles.warning}>{warning}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.muted} />

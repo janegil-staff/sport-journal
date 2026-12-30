@@ -11,10 +11,13 @@ import { backupStorage } from './backupStorage.js';
 let problem = null;
 try {
   await connect(config.mongoUri);
-  const { name, counts, copied, damaged, removed } = await backUp({ from: storage, target: backupStorage() });
+  const { name, counts, copied, damaged, missing, removed } = await backUp({ from: storage, target: backupStorage() });
   console.log(`Saved ${name}. New files: ${copied}. Old backups removed: ${removed}.`);
   console.log(Object.entries(counts).map(([model, count]) => `${model} ${count}`).join(', '));
-  if (damaged.length) problem = `The database is saved, but ${damaged.length} files are missing or damaged: ${damaged.join(', ')}`;
+  const problems = [];
+  if (damaged.length) problems.push(`${damaged.length} files are missing or damaged: ${damaged.join(', ')}`);
+  if (missing.length) problems.push(`${missing.length} signed notes are gone without a lawful deletion: ${missing.join(', ')}`);
+  if (problems.length) problem = `The database is saved, but ${problems.join('. ')}`;
 } catch (error) {
   // Only the type and message of the error: never patient data
   problem = `The backup failed: ${error.name}: ${error.message}`;

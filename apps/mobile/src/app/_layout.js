@@ -30,6 +30,9 @@ function Navigation() {
         <Stack.Screen name="patients/edit/[id]" options={{ title: t('PATIENT_EDIT') }} />
         <Stack.Screen name="journal/attach" options={{ title: t('FILE_ADD') }} />
         <Stack.Screen name="journal/file/[id]" options={{ title: t('FILE_TITLE') }} />
+        <Stack.Screen name="journal/block" options={{ title: t('BLOCK_TITLE') }} />
+        <Stack.Screen name="journal/override" options={{ title: t('BLOCK_TITLE') }} />
+        <Stack.Screen name="journal/delete" options={{ title: t('DELETE') }} />
         <Stack.Screen name="journal/export" options={{ title: t('EXPORT_TITLE') }} />
         <Stack.Screen name="journal/item" options={{ title: t('NAV_JOURNAL') }} />
         <Stack.Screen name="journal/write" options={{ title: t('NOTE_NEW') }} />

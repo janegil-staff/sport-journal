@@ -1,8 +1,8 @@
 // apps/mobile/src/components/ItemList.js
-// The CAVE list or the medicine list on the patient page
+// One of the lists on the patient page. permanent: decisions that were made, so they can't be ended.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useApi } from '../context/session';
 import { useLanguage } from '../i18n';
 import { errorText } from '../lib/errorText';
@@ -11,7 +11,22 @@ import { colors, space } from '../theme';
 import { Confirm } from './Confirm';
 import { Button, Card, Notice } from './ui';
 
-export function ItemList({ type, items, patientId, canWrite, onChange }) {
+// Small, because deleting is rare and End is what people normally need
+function DeleteButton({ item, patientId }) {
+  const { t } = useLanguage();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t('DELETE')}: ${item.name}`}
+      onPress={() => router.push({ pathname: '/journal/delete', params: { patientId, kind: 'ITEM', id: item.id } })}
+      style={styles.delete}
+    >
+      <Text style={styles.deleteText}>{t('DELETE')}</Text>
+    </Pressable>
+  );
+}
+
+export function ItemList({ type, items, patientId, canWrite, permanent = false, onChange }) {
   const { t, formatDate } = useLanguage();
   const api = useApi();
   const [error, setError] = useState(null);
@@ -43,7 +58,7 @@ export function ItemList({ type, items, patientId, canWrite, onChange }) {
           <Text style={styles.muted}>
             {t('ITEM_BY', { name: item.addedByName, date: formatDate(isoDay(item.addedAt)) })}
           </Text>
-          {canWrite ? (
+          {canWrite && !permanent ? (
             <Confirm
               title={t('ITEM_END')}
               question={t('ITEM_END_CONFIRM', { name: item.name })}
@@ -51,12 +66,16 @@ export function ItemList({ type, items, patientId, canWrite, onChange }) {
               onConfirm={() => end(item.id)}
             />
           ) : null}
+          {item.canDelete ? <DeleteButton item={item} patientId={patientId} /> : null}
         </View>
       ))}
       {ended.map((item) => (
-        <Text key={item.id} style={styles.muted}>
-          {t('ITEM_ENDED', { name: item.name, date: formatDate(isoDay(item.endedAt)) })}
-        </Text>
+        <View key={item.id} style={styles.item}>
+          <Text style={styles.muted}>
+            {t('ITEM_ENDED', { name: item.name, date: formatDate(isoDay(item.endedAt)) })}
+          </Text>
+          {item.canDelete ? <DeleteButton item={item} patientId={patientId} /> : null}
+        </View>
       ))}
       {error ? <Notice tone="danger">{errorText(t, error)}</Notice> : null}
       {canWrite ? (
@@ -76,5 +95,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '600', color: colors.text },
   caveName: { color: colors.danger },
   details: { fontSize: 16, color: colors.text },
+  delete: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  deleteText: { fontSize: 15, color: colors.muted, textDecorationLine: 'underline' },
   muted: { fontSize: 14, lineHeight: 20, color: colors.muted },
 });

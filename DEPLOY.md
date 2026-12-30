@@ -72,6 +72,9 @@ Upload the file with Transporter and share it through TestFlight.
 
 ## Passkeys
 
+On iPhone the button is hidden until the Team ID is in place. Then add
+`"EXPO_PUBLIC_IOS_PASSKEYS": "1"` to the profile's `env` in `apps/mobile/eas.json`.
+
 Sign-in with Face ID, fingerprint or screen lock. The web admin needs no extra settings. For the
 apps, Apple and Google must see that the app and the web admin's address belong together.
 

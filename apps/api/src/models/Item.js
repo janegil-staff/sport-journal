@@ -1,10 +1,13 @@
 // apps/api/src/models/Item.js
-// One line in the CAVE, medicine, consent or reservation list. Lines are ended, not deleted, so the history is kept.
+// One line in the CAVE, medicine, consent or reservation list, a refused request to correct
+// or delete, or an assessment of whether the journal is still needed. Lines are ended, not deleted, so the history is kept.
 import mongoose from 'mongoose';
 
 const { ObjectId } = mongoose.Schema.Types;
 
-export const ITEM_TYPES = ['CAVE', 'MEDICATION', 'CONSENT', 'RESERVATION'];
+export const ITEM_TYPES = ['CAVE', 'MEDICATION', 'CONSENT', 'RESERVATION', 'REFUSAL', 'RETENTION'];
+// Decisions that were made. They don't end.
+export const PERMANENT_TYPES = ['REFUSAL', 'RETENTION'];
 
 const schema = new mongoose.Schema({
   patient: { type: ObjectId, ref: 'Patient', required: true, index: true },

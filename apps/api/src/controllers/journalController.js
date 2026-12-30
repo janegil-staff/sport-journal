@@ -1,18 +1,24 @@
 // apps/api/src/controllers/journalController.js
 import { z } from 'zod';
+import { decrypt } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import * as v from '../lib/validate.js';
+import { Deletion } from '../models/Deletion.js';
 import { Draft } from '../models/Draft.js';
 import { File } from '../models/File.js';
-import { Item, ITEM_TYPES } from '../models/Item.js';
+import { Item, ITEM_TYPES, PERMANENT_TYPES } from '../models/Item.js';
 import { Note } from '../models/Note.js';
+import { Override } from '../models/Override.js';
+import { User } from '../models/User.js';
 import { writeLog } from '../services/audit.js';
+import { presentBlock, presentOverride, stopIfBlocked, viewFor } from '../services/blocks.js';
 import { storage } from '../services/storage.js';
 import {
   buildNote,
   decryptJson,
   encryptJson,
   FIELDS,
+  mayDelete,
   presentDraft,
   presentFile,
   presentItem,
@@ -71,7 +77,40 @@ async function findOwnDraft(req) {
 async function findNote(req) {
   const note = await Note.findById(idFrom(req));
   if (!note) throw new HttpError(404, 'NOT_FOUND');
-  return { note, ...(await findPatient(note.patient, req.accesses)) };
+  const found = await findPatient(note.patient, req.accesses);
+  const view = await viewFor(note.patient, req.user);
+  // Whoever signed one of the versions can read them all
+  if (!(await Note.exists({ root: note.root, author: req.user._id }))) {
+    stopIfBlocked(view, { owner: note.author, root: note.root });
+  }
+  return { note, view, ...found };
+}
+
+// Blocks, and what was opened or deleted. Those who are shut out only learn that something is blocked.
+async function decisions(patient, view, rights) {
+  const responsible = rights.includes('RESPONSIBLE');
+  const open = !view.applies;
+  const users = await User.find({ _id: { $in: view.blocks.flatMap((block) => block.users) } }, 'name');
+  const names = new Map(users.map(({ _id, name }) => [String(_id), name]));
+  const overrides = open && view.blocks.length ? await Override.find({ patient: patient._id }).sort({ at: -1 }) : [];
+  const deletions = responsible ? await Deletion.find({ patient: patient._id }).sort({ at: -1 }) : [];
+  return {
+    blocked: view.applies,
+    overrideUntil: view.overrideUntil,
+    blocks: open || responsible ? view.blocks.map((block) => presentBlock(block, names)) : [],
+    overrides: overrides.map(presentOverride),
+    deletions: deletions.map(({ _id, kind, ground, requestedBy, reason, at, byName }) => ({
+      id: String(_id),
+      kind,
+      ground,
+      requestedBy,
+      reason: decrypt(reason),
+      at,
+      name: byName,
+    })),
+    canBlock: rights.includes('WRITE'),
+    canEndBlocks: rights.includes('WRITE') && (open || responsible),
+  };
 }
 
 // GET /journal/patients/:id
@@ -79,14 +118,22 @@ export async function show(req, res) {
   const found = await findPatient(idFrom(req), req.accesses);
   const { patient } = found;
   const rights = rightsFor(patient, req.accesses);
-  const ofType = (list, wanted) => list.filter(({ type }) => type === wanted).map(presentItem);
-  const [allNotes, drafts, items, files] = await Promise.all([
+  const view = await viewFor(patient._id, req.user);
+  const visible = (list) => list.filter(({ addedBy }) => view.maySee({ owner: addedBy }));
+  const deletable = (kind, { addedBy }) => ({ canDelete: mayDelete(kind, addedBy, req.user, rights) });
+  const [everyNote, drafts, everyItem, everyFile] = await Promise.all([
     Note.find({ patient: patient._id }).sort({ version: -1 }),
     Draft.find({ patient: patient._id, author: req.user._id }).sort({ updatedAt: -1 }),
     Item.find({ patient: patient._id }).sort({ addedAt: 1 }),
     // Files in a note are shown with the note, and files in a draft only to its author
     File.find({ patient: patient._id, note: null, draft: null }).sort({ addedAt: -1 }),
   ]);
+
+  const own = new Set(everyNote.filter(({ author }) => author.equals(req.user._id)).map(({ root }) => String(root)));
+  const allNotes = everyNote.filter(({ author, root }) => own.has(String(root)) || view.maySee({ owner: author, root }));
+  const [items, files] = [everyItem, everyFile].map(visible);
+  const ofType = (wanted) =>
+    items.filter(({ type }) => type === wanted).map((item) => ({ ...presentItem(item), ...deletable('ITEM', item) }));
 
   // Only the newest version of each note
   const newest = new Map();
@@ -99,13 +146,16 @@ export async function show(req, res) {
     files: files.map(({ _id }) => _id),
   });
   res.json({
-    cave: ofType(items, 'CAVE'),
-    medications: ofType(items, 'MEDICATION'),
-    consents: ofType(items, 'CONSENT'),
-    reservations: ofType(items, 'RESERVATION'),
+    ...(await decisions(patient, view, rights)),
+    cave: ofType('CAVE'),
+    medications: ofType('MEDICATION'),
+    consents: ofType('CONSENT'),
+    reservations: ofType('RESERVATION'),
+    refusals: ofType('REFUSAL'),
+    retention: ofType('RETENTION'),
     notes: notes.map(presentListedNote),
     drafts: drafts.map(({ _id, updatedAt }) => ({ id: String(_id), updatedAt })),
-    files: files.map(presentFile),
+    files: files.map((file) => ({ ...presentFile(file), ...deletable('FILE', file) })),
     canWrite: rights.includes('WRITE'),
     canAttach: rights.includes('ATTACH'),
     canExport: rights.includes('EXPORT'),
@@ -115,9 +165,11 @@ export async function show(req, res) {
 // POST /journal/patients/:id/items
 export async function addItem(req, res) {
   const body = v.parse(
-    z.object({ type: z.enum(ITEM_TYPES), name: v.text, details: v.text.or(z.literal('')).default('') }),
+    z.object({ type: z.enum(ITEM_TYPES), name: v.text, details: z.string().trim().max(1000).default('') }),
     req.body
   );
+  // A decision without a reason is no use to the patient or to anyone who checks it
+  if (PERMANENT_TYPES.includes(body.type) && !body.details) throw new HttpError(400, 'REASON_MISSING');
   const found = await findPatient(idFrom(req), req.accesses);
   const item = new Item({
     patient: found.patient._id,
@@ -137,6 +189,8 @@ export async function endItem(req, res) {
   const item = await Item.findById(idFrom(req));
   if (!item) throw new HttpError(404, 'NOT_FOUND');
   const found = await findPatient(item.patient, req.accesses);
+  stopIfBlocked(await viewFor(item.patient, req.user), { owner: item.addedBy });
+  if (PERMANENT_TYPES.includes(item.type)) throw new HttpError(403, 'NOT_ALLOWED');
   if (!item.endedAt) {
     await log(req, 'ITEM_ENDED', found, { item: item._id });
     await Item.updateOne(
@@ -230,7 +284,8 @@ export async function signDraft(req, res) {
 
 // GET /journal/notes/:id  Always answers with the newest version, and the earlier ones
 export async function showNote(req, res) {
-  const { note, ...found } = await findNote(req);
+  const { note, view, ...found } = await findNote(req);
+  const rights = rightsFor(found.patient, req.accesses);
   const versions = await Note.find({ root: note.root }).sort({ version: -1 });
   const [newest, ...earlier] = versions;
   const files = await File.find({ note: note.root });
@@ -238,7 +293,11 @@ export async function showNote(req, res) {
   res.json({
     note: presentNote(newest, files),
     earlier: earlier.map((version) => presentNote(version, files)),
-    canCorrect: newest.author.equals(req.user._id) && rightsFor(found.patient, req.accesses).includes('SIGN'),
+    canCorrect: rights.includes('SIGN') && (rights.includes('RESPONSIBLE') || newest.author.equals(req.user._id)),
+    canDelete: mayDelete('NOTE', newest.author, req.user, rights),
+    canBlock: rights.includes('WRITE'),
+    // Those who are shut out and have opened it can't see the details of the block
+    blocked: view.blocks.some((block) => !block.note || block.note.equals(note.root)),
   });
 }
 
@@ -247,7 +306,8 @@ export async function correctNote(req, res) {
   const body = v.parse(z.object({ ...noteFields, reason: z.string().trim().max(1000) }), req.body);
   if (!body.reason) throw new HttpError(400, 'REASON_MISSING');
   const { note, patient, access } = await findNote(req);
-  if (!note.author.equals(req.user._id)) throw new HttpError(403, 'NOT_AUTHOR');
+  const responsible = rightsFor(patient, req.accesses).includes('RESPONSIBLE');
+  if (!responsible && !note.author.equals(req.user._id)) throw new HttpError(403, 'NOT_AUTHOR');
   if (await Note.exists({ root: note.root, version: { $gt: note.version } })) throw new HttpError(409, 'NOTE_CHANGED');
 
   await access.populate('federation', 'name');

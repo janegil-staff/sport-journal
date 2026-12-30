@@ -1,6 +1,8 @@
 // apps/mobile/src/app/patients/[id].js
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { BlockList, BlockWarning } from '../../components/BlockInfo';
+import { DeletionList } from '../../components/DeletionList';
 import { FileRow } from '../../components/FileRow';
 import { ItemList } from '../../components/ItemList';
 import { Loading } from '../../components/Loading';
@@ -43,6 +45,7 @@ export default function Patient() {
         <Text style={styles.muted}>{`${formatDate(patient.birthDate)} · ${patient.team}`}</Text>
       </View>
 
+      <BlockWarning journal={journal} patientId={patient.id} />
       <ItemList type="CAVE" items={journal.cave} {...lists} />
       <ItemList type="MEDICATION" items={journal.medications} {...lists} />
 
@@ -81,6 +84,7 @@ export default function Patient() {
             .filter(Boolean)
             .join(' · ')}
           warning={note.intact ? null : t('NOTE_BROKEN')}
+          mark={journal.blocks.some(({ noteId }) => noteId === note.rootId) ? t('BLOCK_MARK') : null}
           onPress={() => router.push({ pathname: '/journal/[id]', params: { id: note.id } })}
         />
       ))}
@@ -103,6 +107,10 @@ export default function Patient() {
 
       <ItemList type="RESERVATION" items={journal.reservations} {...lists} />
       <ItemList type="CONSENT" items={journal.consents} {...lists} />
+      <BlockList journal={journal} patientId={patient.id} onChange={reload} />
+      <ItemList type="REFUSAL" items={journal.refusals} permanent {...lists} />
+      <ItemList type="RETENTION" items={journal.retention} permanent {...lists} />
+      <DeletionList deletions={journal.deletions} />
 
       <Details
         title={t('PATIENT_PERSON')}

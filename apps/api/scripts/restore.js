@@ -20,13 +20,14 @@ await connect(config.mongoUri);
 try {
   if (name !== 'check') {
     const result = await restore({ name, from: backupStorage(), target: storage });
-    console.log(`Restored ${result.name}. Files copied: ${result.copied}.`);
+    console.log(`Restored ${result.name}. Files copied: ${result.copied}. Deleted again: ${result.repeated}.`);
   }
-  const { ok, counts, log, notes, files } = await checkData({ storage });
+  const { ok, counts, log, notes, files, missing } = await checkData({ storage });
   console.log(Object.entries(counts).map(([model, count]) => `${model} ${count}`).join(', '));
   console.log(log.ok ? `OK       The access log is unbroken (${log.count} entries)` : `PROBLEM  The access log is broken at entry ${log.brokenAt}`);
   console.log(notes.length ? `PROBLEM  Changed or unreadable notes: ${notes.join(', ')}` : 'OK       Every signed note is unchanged');
   console.log(files.length ? `PROBLEM  Missing or damaged files: ${files.join(', ')}` : 'OK       Every file can be opened');
+  console.log(missing.length ? `PROBLEM  Signed notes that are gone: ${missing.join(', ')}` : 'OK       No signed note is missing');
   if (!ok) process.exitCode = 1;
 } catch (error) {
   console.error(`${error.name}: ${error.message}`);

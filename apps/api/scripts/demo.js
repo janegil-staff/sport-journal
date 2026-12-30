@@ -1,11 +1,14 @@
 // apps/api/scripts/demo.js
 // Finds and deletes everything that belongs to the demo users
 import { Access } from '../src/models/Access.js';
+import { Block } from '../src/models/Block.js';
 import { Challenge } from '../src/models/Challenge.js';
+import { Deletion } from '../src/models/Deletion.js';
 import { Draft } from '../src/models/Draft.js';
 import { File } from '../src/models/File.js';
 import { Item } from '../src/models/Item.js';
 import { Note } from '../src/models/Note.js';
+import { Override } from '../src/models/Override.js';
 import { Passkey } from '../src/models/Passkey.js';
 import { Patient } from '../src/models/Patient.js';
 import { Session } from '../src/models/Session.js';
@@ -55,6 +58,7 @@ export async function deleteDemo(demo) {
   await Item.deleteMany({ patient: { $in: demo.patients } });
   // Goes around the model, which refuses to delete signed notes
   await Note.collection.deleteMany({ patient: { $in: demo.patients } });
+  for (const model of [Block, Override, Deletion]) await model.deleteMany({ patient: { $in: demo.patients } });
   await Patient.deleteMany({ _id: { $in: demo.patients } });
   await Access.deleteMany({ user: { $in: demo.users } });
   await Passkey.deleteMany({ user: { $in: demo.users } });

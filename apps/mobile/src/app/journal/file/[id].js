@@ -1,6 +1,6 @@
 // apps/mobile/src/app/journal/file/[id].js
 // Pages are kept in memory only, never in a file on the phone.
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Loading } from '../../../components/Loading';
@@ -70,7 +70,7 @@ export default function FileScreen() {
   const [number, setNumber] = useState(1);
   if (!data) return <Loading error={error} />;
 
-  const [{ file }] = data;
+  const [{ file, canDelete }] = data;
   const heading = file.caption || file.name;
   return (
     <Screen>
@@ -92,6 +92,15 @@ export default function FileScreen() {
         </>
       ) : null}
       <Page key={number} file={file} number={number} />
+      {canDelete ? (
+        <Button
+          title={t('DELETE_TITLE_FILE')}
+          variant="secondary"
+          onPress={() =>
+            router.push({ pathname: '/journal/delete', params: { patientId: file.patientId, kind: 'FILE', id: file.id } })
+          }
+        />
+      ) : null}
     </Screen>
   );
 }

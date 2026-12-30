@@ -4,7 +4,10 @@ import { Platform } from 'react-native';
 import { Passkey } from 'react-native-passkey';
 import { ApiError } from '../api/client';
 
-export const canUsePasskeys = Passkey.isSupported();
+// iPhone needs Codelab's Apple account, so passkeys are turned on there with
+// EXPO_PUBLIC_IOS_PASSKEYS=1 in eas.json when APPLE_TEAM_ID is set in the API
+const turnedOn = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_IOS_PASSKEYS === '1';
+export const canUsePasskeys = turnedOn && Passkey.isSupported();
 
 export const deviceName = Platform.select({ ios: Platform.isPad ? 'iPad' : 'iPhone', default: 'Android' });
 

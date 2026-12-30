@@ -2,6 +2,7 @@
 // A backup has two parts, kept in another place than the originals:
 //   db/<time>.backup  the whole database, packed and encrypted
 //   files/...         photos and documents, still encrypted as in the journal. Each is copied once.
+//   db/deletions.json what is lawfully deleted, so an older backup can't bring it back
 // Everything needs ENCRYPTION_KEY to be read, so the key must be kept somewhere else too.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -9,9 +10,12 @@ import { createGzip, gunzip } from 'node:zlib';
 import mongoose from 'mongoose';
 import { config } from '../config.js';
 import { decryptBytes } from '../lib/crypto.js';
+import { AuditLog } from '../models/AuditLog.js';
 import { File } from '../models/File.js';
+import { Item } from '../models/Item.js';
 import { Note } from '../models/Note.js';
-import { verifyLog } from './audit.js';
+import { verifyLog, writeLog } from './audit.js';
+import { deleteContents, deletedEntries, missingNotes } from './deletions.js';
 import { openNote } from './journal.js';
 
 const { BSON } = mongoose.mongo;
@@ -24,7 +28,7 @@ const BATCH = 500;
 // The order is part of the format: only add new ones at the end.
 // Drafts come before notes and the log after both, so a note signed during the backup is never lost.
 // Sessions and sign-in attempts are left out: everyone signs in again after a restore.
-const MODELS = ['Federation', 'User', 'Access', 'Patient', 'Draft', 'Note', 'Item', 'File', 'AuditLog', 'Passkey'];
+const MODELS = ['Federation', 'User', 'Access', 'Patient', 'Draft', 'Note', 'Item', 'File', 'AuditLog', 'Passkey', 'Block', 'Override', 'Deletion'];
 const collectionOf = (name) => mongoose.model(name).collection;
 
 // The name is part of the seal, so an old backup can't be passed off as a new one
@@ -84,6 +88,38 @@ async function loadIndex(target) {
   return JSON.parse(await target.load('db/index.json'));
 }
 
+// Copies of deleted files are kept as long as the database copies, and then removed
+async function forgetFiles(target, now) {
+  const at = { $lt: new Date(now - KEEP_DAYS * DAY), $gt: new Date(now - 2 * KEEP_DAYS * DAY) };
+  const actions = ['ENTRY_DELETED', 'FILE_DELETED', 'DRAFT_DELETED'];
+  for await (const { federation, details } of AuditLog.find({ action: { $in: actions }, at }).lean().cursor()) {
+    for (const id of [details.file, ...(details.files ?? [])].filter(Boolean)) {
+      if (await File.exists({ _id: id })) continue;
+      const path = `files/${federation}/${id}`;
+      if (await target.has(path)) await target.remove(path);
+    }
+  }
+}
+
+// Deletes again what was lawfully deleted after the backup was made
+async function repeatDeletions(from) {
+  if (!(await from.has('db/deletions.json'))) return 0;
+  let repeated = 0;
+  for (const { patient, federation, ...entry } of JSON.parse(await from.load('db/deletions.json'))) {
+    const contents = {
+      notes: await Note.find({ _id: { $in: entry.notes } }),
+      files: await File.find({ _id: { $in: entry.files } }),
+      items: await Item.find({ _id: { $in: entry.items } }),
+    };
+    if (!Object.values(contents).some((list) => list.length)) continue;
+    const { notes, files, items } = entry;
+    await writeLog({ action: 'DELETION_REAPPLIED', federation, patient, details: { notes, files, items } });
+    await deleteContents(contents);
+    repeated += 1;
+  }
+  return repeated;
+}
+
 // from: where the journal's files are. target: where the backup is kept.
 export async function backUp({ from, target, now = new Date() }) {
   const name = `db/${now.toISOString().replace(/[:.]/g, '-')}.backup`;
@@ -108,11 +144,15 @@ export async function backUp({ from, target, now = new Date() }) {
     }
   }
 
+  await target.save('db/deletions.json', Buffer.from(JSON.stringify(await deletedEntries())));
+  await forgetFiles(target, now);
+  const missing = await missingNotes();
+
   const all = [...(await loadIndex(target)), { name, at: now.toISOString() }];
   const old = all.slice(0, -KEEP_AT_LEAST).filter(({ at }) => now - new Date(at) > KEEP_DAYS * DAY);
   await target.save('db/index.json', Buffer.from(JSON.stringify(all.filter((entry) => !old.includes(entry)))));
   for (const entry of old) await target.remove(entry.name);
-  return { name, counts, copied, damaged, removed: old.length };
+  return { name, counts, copied, damaged, missing, removed: old.length };
 }
 
 // Restores into an empty database. Files that are already in place are never overwritten.
@@ -138,6 +178,7 @@ export async function restore({ name = 'latest', from, target }) {
     batch.push(BSON.deserialize(raw, { promoteValues: false }));
   }
   await save();
+  const repeated = await repeatDeletions(from);
 
   let copied = 0;
   for await (const file of File.find().cursor()) {
@@ -147,7 +188,7 @@ export async function restore({ name = 'latest', from, target }) {
     await target.save(file.path, await from.load(path));
     copied += 1;
   }
-  return { name: chosen, copied };
+  return { name: chosen, copied, repeated };
 }
 
 // Checks that the log is unbroken, every signed note is unchanged and every file can be opened
@@ -165,5 +206,7 @@ export async function checkData({ storage }) {
     }
   }
   const log = await verifyLog();
-  return { ok: log.ok && !notes.length && !files.length, counts, log, notes, files };
+  const missing = await missingNotes();
+  const ok = log.ok && !notes.length && !files.length && !missing.length;
+  return { ok, counts, log, notes, files, missing };
 }

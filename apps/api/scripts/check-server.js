@@ -105,17 +105,16 @@ async function checkDatabase() {
   if (production) {
     // The filter matches nothing, so this changes nothing even if it is allowed
     const nothing = { _id: new mongoose.Types.ObjectId() };
-    for (const name of ['auditlogs', 'notes']) {
-      for (const attempt of [
-        () => db.collection(name).updateOne(nothing, { $set: { checked: true } }),
-        () => db.collection(name).deleteOne(nothing),
-      ]) {
+    for (const name of ['auditlogs', 'overrides', 'deletions', 'notes']) {
+      const attempts = [() => db.collection(name).updateOne(nothing, { $set: { checked: true } })];
+      if (name !== 'notes') attempts.push(() => db.collection(name).deleteOne(nothing));
+      for (const attempt of attempts) {
         const allowed = await attempt().then(() => true, () => false);
-        if (allowed) return bad(`Database: the user can change or delete in ${name}. Use the role in PRODUCTION.md`);
+        if (allowed) return bad(`Database: the user can change ${name}. Use the role in PRODUCTION.md`);
       }
       await db.collection(name).findOne(nothing);
     }
-    return ok(`Database: signed notes and the access log in ${name} can't be changed or deleted`);
+    return ok(`Database: the access log and signed notes in ${name} can't be changed`);
   }
   const collection = db.collection('connection_check');
   await collection.insertOne({ at: new Date() });

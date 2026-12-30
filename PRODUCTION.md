@@ -40,8 +40,10 @@ place as the backups.
        npm run create-db-user --workspace api -- atlas
 
 3. In Atlas, under Database Access, make the user `sportjournal_api` with a long random password
-   and only the custom role `sportjournalApi`. The database itself then refuses to change or delete
-   signed notes and the access log.
+   and only the custom role `sportjournalApi`. The database itself then refuses to change
+   signed notes, and to change or delete the access log. Notes can be deleted, because the law
+   sometimes requires it, but the nightly backup reports a note that is gone without a deletion
+   in the access log.
 4. Fill in `MONGODB_URI`, with `/sportjournal` before the question mark.
 5. Under Network Access, allow only your own address for now. Never `0.0.0.0/0`.
 
@@ -128,12 +130,14 @@ and then change `MONGODB_URI`. Everyone must sign in again.
 - The database copy is encrypted. Photos and documents are copied once, still encrypted.
 - `ALERT_EMAIL` gets an email if a backup fails or a file is damaged. If the job never starts,
   **nothing is sent**, so look at it once a week.
-- What is deleted from the journal stays in the database copies for 35 days, and photos stay until
-  they are removed from the backup. This must be solved together with lawful deletion.
+- What is deleted from the journal is gone from the backups after 35 days, photos included. If an
+  older backup is restored, the deletions made since then are repeated.
 
 ## Still missing
 
-- Blocking and lawful deletion of journal information
-- A documented review of how long journals are kept
+- Each data controller must appoint a doctor who is responsible for the journals. Give that doctor
+  the right "Appointed by the data controller" in the web admin.
+- Deleting a whole patient, and handing journals over to Nasjonalarkivet when a federation stops
+  (pasientjournalforskriften § 17). Today each journal can be exported for an archive as a PDF.
 - A written routine for when the internet or the system is down
 - An independent security test

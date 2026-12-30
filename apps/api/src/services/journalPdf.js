@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import sharp from 'sharp';
-import { decryptBytes } from '../lib/crypto.js';
+import { decrypt, decryptBytes } from '../lib/crypto.js';
 import { renderPage } from './fileContent.js';
 import { decryptJson, presentItem, presentNote } from './journal.js';
 import { storage } from './storage.js';
@@ -134,7 +134,7 @@ function addNote(pdf, note, texts, earlier) {
 }
 
 // person: the patient as shown in the app. notes: every version, newest consultation first.
-export async function writeJournal(output, { person, teams, federation, items, notes, files, by, purpose, texts }) {
+export async function writeJournal(output, { person, teams, federation, blocks, items, notes, files, by, purpose, texts }) {
   const { t, time, day } = texts;
   const made = t('MADE', { date: time(new Date()), name: by, purpose: t(`PURPOSE_${purpose}`) });
   const pdf = startDocument(output, { title: t('JOURNAL'), patient: person, made, texts });
@@ -159,7 +159,7 @@ export async function writeJournal(output, { person, teams, federation, items, n
     row(pdf, t('EMAIL'), person.guardian.email);
   }
 
-  for (const type of ['CAVE', 'MEDICATION', 'RESERVATION', 'CONSENT']) {
+  for (const type of ['CAVE', 'MEDICATION', 'RESERVATION', 'CONSENT', 'REFUSAL', 'RETENTION']) {
     heading(pdf, t(type));
     const own = items.filter((item) => item.type === type).map(presentItem);
     if (!own.length) small(pdf, t('NONE'));
@@ -169,6 +169,19 @@ export async function writeJournal(output, { person, teams, federation, items, n
       if (item.details) pdf.font('normal').text(item.details);
       const ended = item.endedAt ? ` ${t('ENDED', { date: time(item.endedAt) })}.` : '';
       small(pdf, `${t('ITEM_BY', { date: time(item.addedAt), name: item.addedByName })}.${ended}`);
+    }
+  }
+
+  // So whoever receives the journal also respects what the patient asked for
+  if (blocks.length) {
+    heading(pdf, t('BLOCKS'));
+    for (const { note, everyone, wish, addedAt, addedByName } of blocks) {
+      const found = notes.find(([newest]) => note?.equals(newest.root));
+      const what = note ? t('BLOCK_NOTE', { date: found ? time(found[0].consultationAt) : '–' }) : t('BLOCK_ALL');
+      needSpace(pdf, 45);
+      pdf.font('bold').fontSize(10).text(what, MARGIN);
+      pdf.font('normal').text(`${t(everyone ? 'BLOCK_EVERYONE' : 'BLOCK_SOME')} ${decrypt(wish)}`);
+      small(pdf, `${t('ITEM_BY', { date: time(addedAt), name: addedByName })}.`);
     }
   }
 

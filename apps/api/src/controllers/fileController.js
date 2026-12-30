@@ -8,9 +8,10 @@ import * as v from '../lib/validate.js';
 import { Draft } from '../models/Draft.js';
 import { File } from '../models/File.js';
 import { writeLog } from '../services/audit.js';
+import { stopIfBlocked, viewFor } from '../services/blocks.js';
 import { readUpload, renderPage } from '../services/fileContent.js';
-import { encryptJson, presentFile } from '../services/journal.js';
-import { basisOf, findPatient } from '../services/patients.js';
+import { encryptJson, mayDelete, presentFile } from '../services/journal.js';
+import { basisOf, findPatient, rightsFor } from '../services/patients.js';
 import { storage } from '../services/storage.js';
 
 const log = (req, action, { patient, access }, details) =>
@@ -29,7 +30,9 @@ async function findFile(req) {
   const file = await File.findById(v.parse(v.id, req.params.id));
   // A file in a draft is as private as the draft
   if (!file || (file.draft && !file.addedBy.equals(req.user._id))) throw new HttpError(404, 'NOT_FOUND');
-  return { file, ...(await findPatient(file.patient, req.accesses)) };
+  const found = await findPatient(file.patient, req.accesses);
+  stopIfBlocked(await viewFor(file.patient, req.user), { owner: file.addedBy, root: file.note });
+  return { file, ...found };
 }
 
 // POST /journal/patients/:id/files
@@ -83,7 +86,9 @@ export async function listDraftFiles(req, res) {
 export async function show(req, res) {
   const { file, ...found } = await findFile(req);
   await log(req, 'FILE_OPENED', found, { file: file._id });
-  res.json({ file: presentFile(file) });
+  const rights = rightsFor(found.patient, req.accesses);
+  const canDelete = !file.draft && !file.note && mayDelete('FILE', file.addedBy, req.user, rights);
+  res.json({ file: presentFile(file), canDelete });
 }
 
 // GET /journal/files/:id/pages/:page

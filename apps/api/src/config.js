@@ -97,5 +97,6 @@ export const config = {
   lockMs: 15 * MINUTE,
   sessionIdleMs: 30 * MINUTE,
   sessionMaxMs: 12 * 60 * MINUTE,
+  overrideMs: 60 * MINUTE, // How long blocked information stays open
   inviteMs: 72 * 60 * MINUTE,
 };

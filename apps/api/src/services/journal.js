@@ -95,6 +95,7 @@ export function presentListedNote(note) {
   const { content, intact } = openNote(note);
   return {
     id: String(note._id),
+    rootId: String(note.root),
     version: note.version,
     authorName: note.authorName,
     event: note.event,
@@ -119,9 +120,16 @@ export function presentDraft(draft) {
   };
 }
 
+// The person who signed or added it, or the doctor appointed by the data controller
+export function mayDelete(kind, owner, user, rights) {
+  const own = { NOTE: 'SIGN', FILE: 'ATTACH', ITEM: 'WRITE' }[kind];
+  return rights.includes('RESPONSIBLE') || (owner.equals(user._id) && rights.includes(own));
+}
+
 export function presentFile(file) {
   return {
     id: String(file._id),
+    patientId: String(file.patient),
     kind: file.kind,
     pages: file.pages,
     ...decryptJson(file.info),

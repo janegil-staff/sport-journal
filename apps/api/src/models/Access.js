@@ -3,7 +3,9 @@ import mongoose from 'mongoose';
 
 const { ObjectId } = mongoose.Schema.Types;
 
-export const RIGHTS = ['READ', 'WRITE', 'SIGN', 'ATTACH', 'EXPORT'];
+// RESPONSIBLE: appointed by the data controller to correct, delete and end blocks for
+// doctors who can't do it themselves (pasientjournalforskriften § 15)
+export const RIGHTS = ['READ', 'WRITE', 'SIGN', 'ATTACH', 'EXPORT', 'RESPONSIBLE'];
 
 const schema = new mongoose.Schema(
   {

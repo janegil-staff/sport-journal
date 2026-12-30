@@ -2,12 +2,15 @@
 import mongoose from 'mongoose';
 import './models/Access.js';
 import './models/AuditLog.js';
+import './models/Block.js';
 import './models/Challenge.js';
+import './models/Deletion.js';
 import './models/Draft.js';
 import './models/Federation.js';
 import './models/File.js';
 import './models/Item.js';
 import './models/Note.js';
+import './models/Override.js';
 import './models/Passkey.js';
 import './models/PasskeyChallenge.js';
 import './models/Patient.js';

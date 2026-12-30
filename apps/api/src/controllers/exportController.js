@@ -8,6 +8,7 @@ import { File } from '../models/File.js';
 import { Item } from '../models/Item.js';
 import { Note } from '../models/Note.js';
 import { writeLog } from '../services/audit.js';
+import { stopIfAnyBlocked, viewFor } from '../services/blocks.js';
 import { writeAccessLog, writeJournal } from '../services/journalPdf.js';
 import { basisOf, findPatient, presentPatient } from '../services/patients.js';
 
@@ -20,6 +21,8 @@ async function prepare(req, action) {
   const { purpose, language } = v.parse(querySchema, req.query);
   const found = await findPatient(v.parse(v.id, req.params.id), req.accesses);
   const { patient, access } = found;
+  const view = await viewFor(patient._id, req.user);
+  stopIfAnyBlocked(view);
   const { name: federation } = await Federation.findById(patient.federation);
   await writeLog({
     action,
@@ -29,7 +32,7 @@ async function prepare(req, action) {
     basis: basisOf(access),
     details: { purpose },
   });
-  return { ...found, federation, purpose, by: req.user.name, texts: pdfTexts(language) };
+  return { ...found, blocks: view.blocks, federation, purpose, by: req.user.name, texts: pdfTexts(language) };
 }
 
 // The PDF is sent while it is being made. If that fails, the connection is cut,
@@ -62,7 +65,7 @@ export async function journal(req, res) {
 
 // GET /export/patients/:id/access-log
 export async function accessLog(req, res) {
-  const { patient, access, ...options } = await prepare(req, 'ACCESS_LOG_EXPORTED');
+  const { patient, access, blocks, ...options } = await prepare(req, 'ACCESS_LOG_EXPORTED');
   const entries = AuditLog.find({ $or: [{ patient: patient._id }, { 'details.patients': String(patient._id) }] })
     .sort({ seq: -1 })
     .lean()

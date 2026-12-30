@@ -1,6 +1,6 @@
 // apps/api/scripts/create-db-user.js
 // Creates the database user the API should use in production. It can add to and read
-// the access log and signed notes, but MongoDB refuses if it tries to change or delete them.
+// the access log, but MongoDB refuses if it tries to change or delete it, or to change a signed note.
 // Run once with an administrator connection, and again when a step adds collections:
 //   MONGODB_ADMIN_URI="mongodb://..." DB_NAME=sportjournal DB_USER=sportjournal_api DB_PASSWORD=... \
 //     npm run create-db-user --workspace api
@@ -12,9 +12,12 @@ const { MONGODB_ADMIN_URI, DB_NAME = 'sportjournal', DB_USER = 'sportjournal_api
 const atlas = process.argv[2] === 'atlas';
 if (!atlas && (!MONGODB_ADMIN_URI || !DB_PASSWORD)) throw new Error('Set MONGODB_ADMIN_URI and DB_PASSWORD');
 
-const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'passkeys', 'passkeychallenges', 'patients', 'drafts', 'items', 'files'];
+const collections = ['federations', 'users', 'accesses', 'challenges', 'sessions', 'passkeys', 'passkeychallenges', 'blocks', 'patients', 'drafts', 'items', 'files'];
 // Can be read and added to, but never changed or deleted
-const appendOnly = ['auditlogs', 'notes'];
+const appendOnly = ['auditlogs', 'overrides', 'deletions'];
+// Can be deleted when the law allows it, but never changed. The nightly backup finds notes
+// that are gone without a deletion in the access log.
+const neverChanged = ['notes'];
 const setup = ['createCollection', 'createIndex', 'listIndexes'];
 
 const privileges = [
@@ -22,6 +25,10 @@ const privileges = [
   ...appendOnly.map((collection) => ({
     resource: { db: DB_NAME, collection },
     actions: ['find', 'insert', ...setup],
+  })),
+  ...neverChanged.map((collection) => ({
+    resource: { db: DB_NAME, collection },
+    actions: ['find', 'insert', 'remove', ...setup],
   })),
   ...collections.map((collection) => ({
     resource: { db: DB_NAME, collection },
