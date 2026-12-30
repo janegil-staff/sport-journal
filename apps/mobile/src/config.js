@@ -14,3 +14,7 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://monkfish-app-
 
 // Sign out after this long without activity
 export const INACTIVITY_MS = 5 * 60 * 1000;
+
+// INACTIVITY_MS locks the app. A phone without a screen lock, and the browser, sign out instead.
+// Sign out after this long, also when locked. The API ends the session at the same time.
+export const LOCKED_MS = 30 * 60 * 1000;

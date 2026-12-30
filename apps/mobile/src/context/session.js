@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform, View } from 'react-native';
 import * as authApi from '../api/auth';
 import { request } from '../api/client';
-import { INACTIVITY_MS } from '../config';
+import { INACTIVITY_MS, LOCKED_MS } from '../config';
+import { canUnlock } from '../lib/unlock';
 
 const SessionContext = createContext(null);
 
@@ -11,25 +12,43 @@ export function SessionProvider({ children }) {
   // Kept in memory only, so nothing is left on the device after a restart
   const [session, setSession] = useState(null);
   const [expired, setExpired] = useState(false);
+  const [locked, setLocked] = useState(false);
   const lastActive = useRef(0);
+  const isLocked = useRef(false); // The same as locked, for what happens between two drawings
+  const mayLock = useRef(false);
+
+  const changeLock = useCallback((value) => {
+    isLocked.current = value;
+    setLocked(value);
+  }, []);
 
   const markActive = useCallback(() => {
-    lastActive.current = Date.now();
+    // Touching the lock screen is not activity
+    if (!isLocked.current) lastActive.current = Date.now();
   }, []);
+
+  const unlock = useCallback(() => {
+    // It can have waited too long while the phone was asking
+    if (Date.now() - lastActive.current >= LOCKED_MS) return;
+    lastActive.current = Date.now();
+    changeLock(false);
+  }, [changeLock]);
 
   const signIn = useCallback((nextSession) => {
     lastActive.current = Date.now();
+    changeLock(false);
     setExpired(false);
     setSession(nextSession);
-  }, []);
+  }, [changeLock]);
 
   const signOut = useCallback(
     (becauseInactive = false) => {
       if (session) authApi.logout(session.token).catch(() => {});
       setExpired(becauseInactive);
+      changeLock(false);
       setSession(null);
     },
-    [session]
+    [session, changeLock]
   );
 
   const setUser = useCallback((user) => {
@@ -39,13 +58,23 @@ export function SessionProvider({ children }) {
   useEffect(() => {
     if (!session) return undefined;
 
+    const findOut = () =>
+      canUnlock().then((value) => {
+        mayLock.current = value;
+      });
+    findOut();
     const check = () => {
-      if (Date.now() - lastActive.current >= INACTIVITY_MS) signOut(true);
+      const idle = Date.now() - lastActive.current;
+      if (idle < INACTIVITY_MS) return;
+      if (!mayLock.current || idle >= LOCKED_MS) signOut(true);
+      else if (!isLocked.current) changeLock(true);
     };
     const timer = setInterval(check, 5000);
     // Timers pause in the background, so check again on return
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') check();
+      if (state !== 'active') return;
+      check();
+      findOut(); // The screen lock may have been turned on or off
     });
 
     const events = Platform.OS === 'web' ? ['keydown', 'pointerdown', 'wheel'] : [];
@@ -56,10 +85,10 @@ export function SessionProvider({ children }) {
       subscription.remove();
       events.forEach((name) => window.removeEventListener(name, markActive));
     };
-  }, [session, signOut, markActive]);
+  }, [session, signOut, markActive, changeLock]);
 
   return (
-    <SessionContext.Provider value={{ session, expired, signIn, signOut, setUser, markActive }}>
+    <SessionContext.Provider value={{ session, expired, locked, signIn, signOut, unlock, setUser, markActive }}>
       <View
         style={{ flex: 1 }}
         onStartShouldSetResponderCapture={() => {

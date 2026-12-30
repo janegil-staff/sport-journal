@@ -33,6 +33,12 @@
       "expo-secure-store",
       "expo-localization",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "SportJournal bruker Face ID til å låse opp appen. / SportJournal uses Face ID to unlock the app."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "SportJournal bruker kameraet til bilder i pasientjournalen. / SportJournal uses the camera for photos in the patient journal.",

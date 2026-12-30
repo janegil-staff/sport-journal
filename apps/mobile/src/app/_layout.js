@@ -1,6 +1,7 @@
 // apps/mobile/src/app/_layout.js
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { LockScreen } from '../components/LockScreen';
 import { ScreenGuard } from '../components/ScreenGuard';
 import { SessionProvider, useSession } from '../context/session';
 import { deleteExports } from '../lib/exportFile';
@@ -57,7 +58,9 @@ export default function RootLayout() {
       <SessionProvider>
         <ScreenGuard />
         <StatusBar style="dark" />
-        <Navigation />
+        <LockScreen>
+          <Navigation />
+        </LockScreen>
       </SessionProvider>
     </LanguageProvider>
   );
