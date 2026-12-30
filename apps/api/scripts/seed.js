@@ -9,35 +9,22 @@ import { completeIdNumber } from '../src/lib/idNumber.js';
 import { createSecret } from '../src/lib/totp.js';
 import { Access } from '../src/models/Access.js';
 import { Federation } from '../src/models/Federation.js';
-import { File } from '../src/models/File.js';
-import { Draft } from '../src/models/Draft.js';
 import { Item } from '../src/models/Item.js';
 import { Note } from '../src/models/Note.js';
 import { Patient } from '../src/models/Patient.js';
 import { User } from '../src/models/User.js';
 import { buildNote, encryptJson } from '../src/services/journal.js';
 import { idNumberFields, nameKey } from '../src/services/patients.js';
-import { storage } from '../src/services/storage.js';
+import { deleteDemo, FEDERATION, findDemo } from './demo.js';
 
 if (process.env.NODE_ENV === 'production' && !config.testServer) throw new Error('Never seed production');
 
 await connect(config.mongoUri);
 
-const emails = ['lege@demo.no', 'admin@demo.no'];
-const old = await User.find({ email: { $in: emails } });
-await Access.deleteMany({ user: { $in: old.map((user) => user._id) } });
-const oldPatients = await Patient.find({ createdBy: { $in: old.map((user) => user._id) } }).distinct('_id');
-await Draft.deleteMany({ patient: { $in: oldPatients } });
-await Item.deleteMany({ patient: { $in: oldPatients } });
-for (const file of await File.find({ patient: { $in: oldPatients } })) await storage.remove(file.path);
-await File.deleteMany({ patient: { $in: oldPatients } });
-// Goes around the model, which refuses to delete signed notes
-await Note.collection.deleteMany({ patient: { $in: oldPatients } });
-await Patient.deleteMany({ createdBy: { $in: old.map((user) => user._id) } });
-await User.deleteMany({ email: { $in: emails } });
+await deleteDemo(await findDemo());
 
-const name = 'Norges Volleyballforbund';
-const federation = (await Federation.findOne({ name })) ?? (await Federation.create({ name }));
+const federation =
+  (await Federation.findOne({ name: FEDERATION })) ?? (await Federation.create({ name: FEDERATION }));
 // Online, the password must not be one that is written down in the code
 const password = config.testServer ? randomBytes(9).toString('base64url') : 'demo1234';
 const passwordHash = await hashPassword(password);

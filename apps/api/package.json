@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "dev": "node --watch --env-file=.env src/server.js",
     "seed": "node --env-file=.env scripts/seed.js",
+    "unseed": "node --env-file=.env scripts/unseed.js",
     "code": "node --env-file=.env scripts/code.js",
     "create-admin": "node --env-file-if-exists=.env scripts/create-admin.js",
     "create-db-user": "node scripts/create-db-user.js",
