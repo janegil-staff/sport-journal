@@ -19,9 +19,14 @@ export function createInvite() {
 export async function sendInvite(user, token, { reset = false } = {}) {
   // After # the token stays in the browser and never ends up in server logs
   const link = `${config.adminUrl}/activate#${token}`;
+  const doctor = user.role === 'doctor';
+  const where = doctor
+    ? ' Installer SportJournal-appen først, og åpne lenken på samme telefon.'
+    : '';
+  const whereEnglish = doctor ? ' Install the SportJournal app first, and open the link on the same phone.' : '';
   const invitation = `Hei ${user.name},
 
-Du er invitert til SportJournal. Åpne lenken for å velge passord og sette opp innlogging med engangskode. Du trenger en autentiseringsapp på telefonen.
+Du er invitert til SportJournal. Åpne lenken for å velge passord og sette opp innlogging med engangskode. Du trenger en autentiseringsapp på telefonen.${where}
 
 ${link}
 
@@ -31,7 +36,7 @@ Lenken er personlig, virker i 72 timer og skal ikke deles med noen.
 
 Hi ${user.name},
 
-You are invited to SportJournal. Open the link above to choose a password and set up sign-in with a one-time code. You need an authenticator app on your phone.
+You are invited to SportJournal. Open the link above to choose a password and set up sign-in with a one-time code. You need an authenticator app on your phone.${whereEnglish}
 
 The link is personal, works for 72 hours and must not be shared with anyone.
 `;

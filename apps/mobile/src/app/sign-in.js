@@ -1,4 +1,5 @@
 // src/app/sign-in.js
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,6 +22,7 @@ const knownErrors = [
 export default function SignIn() {
   const { t } = useLanguage();
   const { signIn, expired } = useSession();
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -120,6 +122,7 @@ export default function SignIn() {
               loading={loading}
               disabled={!email || !password}
             />
+            <Button title={t('ACTIVATE_HAVE_INVITE')} onPress={() => router.push('/activate')} variant="secondary" />
           </Card>
         )}
 

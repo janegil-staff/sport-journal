@@ -2,7 +2,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import QRCode from 'qrcode';
+import { useEffect, useState } from 'react';
 import { activate, startActivation } from '@/actions/auth';
 import { ActionForm } from '@/components/ActionForm';
 import { Field } from '@/components/Field';
@@ -13,6 +14,16 @@ export function ActivateForm() {
   const [setup, setSetup] = useState(null);
   const [done, setDone] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [phone, setPhone] = useState(null); // { appUrl, qr } for continuing in the app
+
+  useEffect(() => {
+    const token = window.location.hash.slice(1);
+    if (!/^[\w-]+$/.test(token)) return;
+    // The QR code is this page's own address, and is made here in the browser
+    QRCode.toDataURL(window.location.href, { width: 220, margin: 2 }).then((qr) =>
+      setPhone({ qr, appUrl: `sportjournal://activate?token=${token}` })
+    );
+  }, []);
 
   // Starts on a click, so email scanners that open links don't use the invitation
   async function start() {
@@ -44,12 +55,29 @@ export function ActivateForm() {
 
   if (!setup) {
     return (
-      <section className="card">
-        <ActionForm key="start" action={start} submit={t('ACTIVATE_START')}>
-          <p>{t('ACTIVATE_INTRO')}</p>
-          {missing ? <p role="alert" className="message danger">{t('ACTIVATE_MISSING')}</p> : null}
-        </ActionForm>
-      </section>
+      <>
+        {phone ? (
+          <section className="card">
+            <h2>{t('ACTIVATE_IN_APP')}</h2>
+            <p>{t('ACTIVATE_IN_APP_HELP')}</p>
+            <a className="button phone-only" href={phone.appUrl}>
+              {t('ACTIVATE_IN_APP_OPEN')}
+            </a>
+            <div className="computer-only">
+              <p>{t('ACTIVATE_IN_APP_SCAN')}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={phone.qr} alt="QR" width={220} height={220} />
+            </div>
+          </section>
+        ) : null}
+        <section className="card">
+          <h2>{t('ACTIVATE_IN_BROWSER')}</h2>
+          <ActionForm key="start" action={start} submit={t('ACTIVATE_START')}>
+            <p>{t('ACTIVATE_INTRO')}</p>
+            {missing ? <p role="alert" className="message danger">{t('ACTIVATE_MISSING')}</p> : null}
+          </ActionForm>
+        </section>
+      </>
     );
   }
 

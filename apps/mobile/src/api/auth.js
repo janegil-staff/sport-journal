@@ -8,4 +8,12 @@ export const login = (email, password) => request('/auth/login', { method: 'POST
 export const verifyCode = (challengeId, code) =>
   request('/auth/verify', { method: 'POST', body: { challengeId, code } });
 
+// The invitation. Returns { name, email, secret, otpauthUrl }
+export const startActivation = (inviteToken) =>
+  request('/auth/activate/start', { method: 'POST', body: { inviteToken } });
+
+// Finishes the setup and signs in. Returns { token, user }
+export const activate = (inviteToken, password, code) =>
+  request('/auth/activate', { method: 'POST', body: { inviteToken, password, code, signIn: true } });
+
 export const logout = (token) => request('/auth/logout', { method: 'POST', token });

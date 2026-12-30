@@ -24,6 +24,18 @@ async function presentUser(user) {
   };
 }
 
+async function startSession(user) {
+  await writeLog({ action: 'LOGIN', actor: user });
+  const token = createToken();
+  await Session.create({
+    user: user._id,
+    tokenHash: hashToken(token),
+    lastActiveAt: new Date(),
+    expiresAt: new Date(Date.now() + config.sessionMaxMs),
+  });
+  return { token, user: await presentUser(user) };
+}
+
 // POST /auth/login
 export async function login(req, res) {
   const body = v.parse(z.object({ email: v.email, password: z.string().min(1).max(200) }), req.body);
@@ -95,16 +107,7 @@ export async function verify(req, res) {
   }
 
   await Challenge.deleteOne({ _id: challenge._id });
-  await writeLog({ action: 'LOGIN', actor: user });
-
-  const token = createToken();
-  await Session.create({
-    user: user._id,
-    tokenHash: hashToken(token),
-    lastActiveAt: new Date(),
-    expiresAt: new Date(Date.now() + config.sessionMaxMs),
-  });
-  res.json({ token, user: await presentUser(user) });
+  res.json(await startSession(user));
 }
 
 // GET /auth/me
@@ -139,10 +142,16 @@ export async function startActivation(req, res) {
   res.json({ name: user.name, email: user.email, secret, otpauthUrl: otpauthUrl(secret, user.email) });
 }
 
-// POST /auth/activate  Sets the password and confirms the authenticator app
+// POST /auth/activate  Sets the password and confirms the authenticator app.
+// With signIn: true it also signs in, since both have just been checked.
 export async function activate(req, res) {
   const body = v.parse(
-    z.object({ inviteToken: v.token, password: z.string().min(MIN_PASSWORD).max(200), code: v.code }),
+    z.object({
+      inviteToken: v.token,
+      password: z.string().min(MIN_PASSWORD).max(200),
+      code: v.code,
+      signIn: z.boolean().default(false),
+    }),
     req.body
   );
   const user = await findInvited(body.inviteToken);
@@ -162,5 +171,6 @@ export async function activate(req, res) {
     }
   );
   if (result.modifiedCount !== 1) throw new HttpError(401, 'INVALID_INVITE');
+  if (body.signIn) return res.json(await startSession(user));
   res.status(204).end();
 }

@@ -91,3 +91,20 @@ test('a reset ends the old sign-in and gives a new one', async () => {
 
   assert.equal(await models.AuditLog.countDocuments({ action: 'SIGN_IN_RESET' }), 2, 'logged in both federations');
 });
+
+test('the app is signed in straight after the setup', async () => {
+  await as('admin', 'POST', `/admin/users/${people.doctor.user.id}/reset`);
+  const inviteToken = outbox.at(-1).text.match(/activate#([\w-]+)/)[1];
+  const { secret } = (await api.call('POST', '/auth/activate/start', { body: { inviteToken } })).body;
+  const body = { inviteToken, password: 'kaffe-og-ski', signIn: true };
+
+  const wrong = await api.call('POST', '/auth/activate', { body: { ...body, code: lib.codeForStep(secret, 1) } });
+  assert.equal(wrong.body.code, 'INVALID_CODE');
+  assert.equal(wrong.body.token, undefined);
+
+  const code = lib.codeForStep(secret, lib.currentStep());
+  const { status, body: signedIn } = await api.call('POST', '/auth/activate', { body: { ...body, code } });
+  assert.equal(status, 200);
+  assert.equal(signedIn.user.access.team, 'U20');
+  assert.equal((await api.call('GET', '/auth/me', { token: signedIn.token })).status, 200);
+});
