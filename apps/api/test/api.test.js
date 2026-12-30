@@ -1,0 +1,247 @@
+// apps/api/test/api.test.js
+// Needs a running MongoDB. Uses its own database, which is deleted before and after.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { after, before, test } from 'node:test';
+
+process.env.MONGODB_URI = process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017/sportjournal_test';
+process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64');
+process.env.AUDIT_KEY = randomBytes(32).toString('base64');
+process.env.AUTH_RATE_LIMIT = '10000';
+
+const { default: mongoose } = await import('mongoose');
+const { app } = await import('../src/app.js');
+const { connect, disconnect } = await import('../src/db.js');
+const { encrypt, hashPassword } = await import('../src/lib/crypto.js');
+const { todayInOslo } = await import('../src/lib/dates.js');
+const { base32Encode, codeForStep, createSecret, currentStep } = await import('../src/lib/totp.js');
+const { Access } = await import('../src/models/Access.js');
+const { AuditLog } = await import('../src/models/AuditLog.js');
+const { Federation } = await import('../src/models/Federation.js');
+const { Session } = await import('../src/models/Session.js');
+const { User } = await import('../src/models/User.js');
+const { accessStatus } = await import('../src/services/access.js');
+const { verifyLog, writeLog } = await import('../src/services/audit.js');
+
+const PASSWORD = 'a-long-test-password';
+const day = (offset) => todayInOslo(new Date(Date.now() + offset * 86400000));
+let server;
+let base;
+let volley;
+let handball;
+let passwordHash;
+
+async function call(method, path, { token, body } = {}) {
+  const response = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    body: body && JSON.stringify(body),
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+async function createUser(email, role, federation) {
+  const secret = createSecret();
+  const user = await User.create({
+    name: email,
+    email,
+    role,
+    federations: [federation._id],
+    active: true,
+    passwordHash,
+    totpSecret: encrypt(secret),
+  });
+  return { user, secret, email };
+}
+
+async function signIn({ user, secret, email }) {
+  await User.updateOne({ _id: user._id }, { lastTotpStep: 0 });
+  const login = await call('POST', '/auth/login', { body: { email, password: PASSWORD } });
+  assert.equal(login.status, 200);
+  const code = codeForStep(secret, currentStep());
+  return call('POST', '/auth/verify', { body: { challengeId: login.body.challengeId, code } });
+}
+
+before(async () => {
+  assert.match(new URL(process.env.MONGODB_URI).pathname, /_test$/, 'The test database name must end in _test');
+  await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
+  await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
+  await connect(process.env.MONGODB_URI);
+  await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
+
+  passwordHash = await hashPassword(PASSWORD);
+  volley = await Federation.create({ name: 'Volley' });
+  handball = await Federation.create({ name: 'Handball' });
+  await new Promise((resolve) => {
+    server = app.listen(0, '127.0.0.1', resolve);
+  });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(async () => {
+  server?.close();
+  await mongoose.connection.dropDatabase();
+  await disconnect();
+});
+
+test('one-time codes match the RFC 6238 examples', () => {
+  const secret = base32Encode(Buffer.from('12345678901234567890'));
+  assert.equal(codeForStep(secret, Math.floor(59 / 30)), '287082');
+  assert.equal(codeForStep(secret, Math.floor(1111111109 / 30)), '081804');
+  assert.equal(codeForStep(secret, Math.floor(20000000000 / 30)), '353130');
+});
+
+test('access periods follow Norwegian days', () => {
+  assert.equal(todayInOslo(new Date('2027-01-18T22:59:00Z')), '2027-01-18');
+  assert.equal(todayInOslo(new Date('2027-01-18T23:01:00Z')), '2027-01-19');
+  const access = { from: '2027-01-09', to: '2027-01-18' };
+  assert.equal(accessStatus(access, '2027-01-08'), 'UPCOMING');
+  assert.equal(accessStatus(access, '2027-01-18'), 'ACTIVE');
+  assert.equal(accessStatus(access, '2027-01-19'), 'EXPIRED');
+});
+
+test('sign-in needs password and code, and each code works once', async () => {
+  const doctor = await createUser('login@test.no', 'doctor', volley);
+  const wrong = await call('POST', '/auth/login', { body: { email: doctor.email, password: 'wrong' } });
+  const unknown = await call('POST', '/auth/login', { body: { email: 'nobody@test.no', password: 'wrong' } });
+  assert.deepEqual([wrong.status, wrong.body], [unknown.status, unknown.body]);
+
+  const first = await signIn(doctor);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.user.role, 'doctor');
+  assert.equal((await call('GET', '/auth/me', { token: first.body.token })).status, 200);
+
+  const login = await call('POST', '/auth/login', { body: { email: doctor.email, password: PASSWORD } });
+  const { lastTotpStep } = await User.findById(doctor.user._id).select('+lastTotpStep');
+  const reused = await call('POST', '/auth/verify', {
+    body: { challengeId: login.body.challengeId, code: codeForStep(doctor.secret, lastTotpStep) },
+  });
+  assert.equal(reused.body.code, 'INVALID_CODE');
+
+  assert.equal((await call('POST', '/auth/logout', { token: first.body.token })).status, 204);
+  assert.equal((await call('GET', '/auth/me', { token: first.body.token })).status, 401);
+});
+
+test('five wrong passwords lock the account', async () => {
+  const doctor = await createUser('locked@test.no', 'doctor', volley);
+  for (let i = 0; i < 5; i += 1) {
+    await call('POST', '/auth/login', { body: { email: doctor.email, password: 'wrong' } });
+  }
+  const correct = await call('POST', '/auth/login', { body: { email: doctor.email, password: PASSWORD } });
+  assert.equal(correct.body.code, 'INVALID_LOGIN');
+});
+
+test('wrong codes lock the account even with new sign-in attempts', async () => {
+  const doctor = await createUser('codes@test.no', 'doctor', volley);
+  const wrongCode = codeForStep(doctor.secret, currentStep() + 1000);
+  for (let i = 0; i < 5; i += 1) {
+    const login = await call('POST', '/auth/login', { body: { email: doctor.email, password: PASSWORD } });
+    await call('POST', '/auth/verify', { body: { challengeId: login.body.challengeId, code: wrongCode } });
+  }
+  const login = await call('POST', '/auth/login', { body: { email: doctor.email, password: PASSWORD } });
+  assert.equal(login.body.code, 'INVALID_LOGIN');
+});
+
+test('idle sessions end', async () => {
+  const doctor = await createUser('idle@test.no', 'doctor', volley);
+  const { body } = await signIn(doctor);
+  await Session.updateMany({ user: doctor.user._id }, { lastActiveAt: new Date(Date.now() - 31 * 60000) });
+  assert.equal((await call('GET', '/auth/me', { token: body.token })).status, 401);
+});
+
+test('input that is not plain text is refused', async () => {
+  const result = await call('POST', '/auth/login', { body: { email: { $ne: null }, password: { $ne: null } } });
+  assert.equal(result.body.code, 'INVALID_INPUT');
+});
+
+test('from invitation to blocked access', async () => {
+  const admin = await createUser('admin@test.no', 'admin', volley);
+  const { token } = (await signIn(admin)).body;
+  const email = 'new@test.no';
+
+  const created = await call('POST', '/admin/users', { token, body: { name: 'New', email, hprNumber: '1234567' } });
+  assert.equal(created.status, 201);
+  const { inviteToken, user } = created.body;
+
+  const setup = await call('POST', '/auth/activate/start', { body: { inviteToken } });
+  const code = codeForStep(setup.body.secret, currentStep());
+  const short = await call('POST', '/auth/activate', { body: { inviteToken, password: 'short', code } });
+  assert.equal(short.status, 400);
+  const activated = await call('POST', '/auth/activate', { body: { inviteToken, password: PASSWORD, code } });
+  assert.equal(activated.status, 204);
+  assert.equal((await call('POST', '/auth/activate/start', { body: { inviteToken } })).status, 401);
+
+  const grant = { userId: user.id, team: 'U20', event: 'EM', from: day(0), to: day(5), rights: ['READ', 'SIGN'] };
+  assert.equal((await call('POST', '/admin/access', { token, body: grant })).body.code, 'HPR_NOT_VERIFIED');
+  await call('POST', `/admin/users/${user.id}/verify-hpr`, { token });
+  const backwards = await call('POST', '/admin/access', { token, body: { ...grant, from: day(6) } });
+  assert.equal(backwards.body.code, 'INVALID_PERIOD');
+  const granted = await call('POST', '/admin/access', { token, body: grant });
+  assert.equal(granted.status, 201);
+
+  const doctor = { user: { _id: user.id }, secret: setup.body.secret, email };
+  const session = (await signIn(doctor)).body;
+  assert.equal(session.user.access.status, 'ACTIVE');
+
+  const extended = await call('PATCH', `/admin/access/${granted.body.access.id}`, { token, body: { to: day(9) } });
+  assert.equal(extended.body.access.to, day(9));
+
+  // The doctor is still signed in, but the access is gone at once
+  assert.equal((await call('POST', `/admin/users/${user.id}/block`, { token })).body.revoked, 1);
+  assert.equal((await call('GET', '/auth/me', { token: session.token })).body.user.access, null);
+  const late = await call('PATCH', `/admin/access/${granted.body.access.id}`, { token, body: { to: day(20) } });
+  assert.equal(late.body.code, 'ACCESS_REVOKED');
+
+  const log = await call('GET', '/admin/audit', { token });
+  assert.deepEqual(
+    log.body.entries.map((entry) => entry.action).reverse(),
+    ['USER_CREATED', 'HPR_VERIFIED', 'ACCESS_GRANTED', 'ACCESS_PERIOD_CHANGED', 'USER_BLOCKED']
+  );
+});
+
+test('federations and roles are kept apart', async () => {
+  const other = await createUser('handball-admin@test.no', 'admin', handball);
+  const doctor = await createUser('volley-doctor@test.no', 'doctor', volley);
+  const access = await Access.create({
+    user: doctor.user._id,
+    federation: volley._id,
+    team: 'U20',
+    event: 'EM',
+    from: day(0),
+    to: day(5),
+    rights: ['READ'],
+    grantedBy: other.user._id,
+  });
+
+  const { token } = (await signIn(other)).body;
+  assert.deepEqual((await call('GET', '/admin/users', { token })).body.users, []);
+  assert.deepEqual((await call('GET', '/admin/access', { token })).body.accesses, []);
+  assert.deepEqual((await call('GET', '/admin/audit', { token })).body.entries, []);
+  assert.equal((await call('POST', `/admin/access/${access.id}/revoke`, { token })).status, 404);
+  assert.equal((await call('POST', `/admin/users/${doctor.user.id}/block`, { token })).status, 404);
+
+  const doctorToken = (await signIn(doctor)).body.token;
+  assert.equal((await call('GET', '/admin/users', { token: doctorToken })).status, 403);
+  assert.equal((await call('GET', '/admin/users')).status, 401);
+});
+
+test('the access log survives parallel writes and reveals tampering', async () => {
+  await Promise.all(Array.from({ length: 25 }, (_, i) => writeLog({ action: 'TEST', details: { i } })));
+  const intact = await verifyLog();
+  assert.equal(intact.ok, true);
+
+  await assert.rejects(AuditLog.updateOne({ seq: 3 }, { action: 'CHANGED' }));
+  await assert.rejects(AuditLog.deleteOne({ seq: 3 }));
+
+  // Go around the app and straight into the database
+  const raw = AuditLog.collection;
+  const original = await raw.findOne({ seq: 3 });
+  await raw.updateOne({ seq: 3 }, { $set: { actorName: 'Someone else' } });
+  assert.deepEqual(await verifyLog(), { ok: false, brokenAt: 3 });
+  await raw.replaceOne({ seq: 3 }, original);
+  assert.equal((await verifyLog()).ok, true);
+  await raw.deleteOne({ seq: 5 });
+  assert.deepEqual(await verifyLog(), { ok: false, brokenAt: 5 });
+});

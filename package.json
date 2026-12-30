@@ -1,18 +1,13 @@
 {
-  "name": "sport-journal",
+  "name": "sport-journal-monorepo",
   "version": "1.0.0",
-  "main": "index.js",
-  "dependencies": {
-    "expo": "~58.1.5",
-    "expo-status-bar": "~58.0.6",
-    "react": "19.3.0",
-    "react-native": "0.88.2"
-  },
+  "private": true,
+  "workspaces": ["apps/*"],
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
-  },
-  "private": true
+    "mobile": "npm run start --workspace mobile",
+    "api": "npm run dev --workspace api",
+    "seed": "npm run seed --workspace api",
+    "code": "npm run code --workspace api --",
+    "test": "npm test --workspace api"
+  }
 }

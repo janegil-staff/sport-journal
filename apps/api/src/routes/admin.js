@@ -1,0 +1,24 @@
+// apps/api/src/routes/admin.js
+import { Router } from 'express';
+import * as access from '../controllers/accessController.js';
+import * as audit from '../controllers/auditController.js';
+import * as users from '../controllers/userController.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { ownFederation } from '../middleware/federation.js';
+
+export const adminRoutes = Router();
+
+adminRoutes.use(requireAuth, requireRole('admin'), ownFederation);
+
+adminRoutes.get('/users', users.list);
+adminRoutes.post('/users', users.create);
+adminRoutes.post('/users/:id/verify-hpr', users.verifyHpr);
+adminRoutes.post('/users/:id/block', users.block);
+
+adminRoutes.get('/access', access.list);
+adminRoutes.post('/access', access.grant);
+adminRoutes.patch('/access/:id', access.extend);
+adminRoutes.post('/access/:id/revoke', access.revoke);
+
+adminRoutes.get('/audit', audit.list);
+adminRoutes.get('/audit/verify', audit.verify);

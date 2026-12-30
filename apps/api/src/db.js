@@ -1,0 +1,19 @@
+// apps/api/src/db.js
+import mongoose from 'mongoose';
+import './models/Access.js';
+import './models/AuditLog.js';
+import './models/Challenge.js';
+import './models/Federation.js';
+import './models/Session.js';
+import './models/User.js';
+
+mongoose.set('sanitizeFilter', false); // Filters use operators; input is checked with zod
+mongoose.set('strictQuery', 'throw');
+
+export async function connect(uri) {
+  await mongoose.connect(uri);
+  // The unique indexes must exist before the first request
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+}
+
+export const disconnect = () => mongoose.disconnect();
